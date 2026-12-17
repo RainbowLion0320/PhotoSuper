@@ -1,9 +1,20 @@
 # PhotoSuper · Windows x64
 
-运行需要 64 位 Windows 10 或 11、.NET Framework 4.8 和 Microsoft Edge WebView2 运行时。无需安装 Node 或启动服务。当前测试版未做代码签名。可在 PowerShell 中用 `Get-FileHash .\PhotoSuper-Windows-x64.msi -Algorithm SHA256` 对照发布页的 `SHA256SUMS.txt`。校验便携版时把文件名换为 `PhotoSuper-Windows-x64.zip`。
+**[下载安装包](https://github.com/RainbowLion0320/PhotoSuper/releases/latest/download/PhotoSuper-Windows-x64.exe)**，双击 `PhotoSuper-Windows-x64.exe`，点「立即安装」。完成后点「打开 PhotoSuper」。第一次可以双击示例海报上的 Dolomiti，输入新标题，按 Ctrl+Enter 确定。
 
-- 安装版双击 PhotoSuper-Windows-x64.msi。默认安装到 %LOCALAPPDATA%\PhotoSuper\Desktop，为当前用户添加开始菜单快捷方式及「打开方式」候选项，保留默认应用。从 Windows 设置卸载后仍保留 %LOCALAPPDATA%\PhotoSuper 内的恢复记录、最近项目和偏好。
-- 免安装版将整个 ZIP 解压到本地文件夹，双击 PhotoSuper.exe。程序与同目录的 DLL 一起使用，移动时请一起移动。
+![PhotoSuper 的 Windows 安装首页](../docs/windows-setup.png)
+
+- **更改位置**　点「安装选项」，选择文件夹或勾选桌面快捷方式。选错位置可点「恢复默认」。应用默认装在 `%LOCALAPPDATA%\PhotoSuper\Desktop`，仅为当前用户添加开始菜单快捷方式和「打开方式」候选项。原来的默认应用保持不变。
+- **从旧版更新**　保存作品，关闭 PhotoSuper。双击新安装包，点「立即更新」，沿用原来的位置。使用 0.1.0 安装版的用户也可以直接更新。
+- **修复**　再次打开同一版本安装包，点「修复安装」。若安装包已删除，可从 Windows 设置的「已安装的应用」或「应用和功能」找到 PhotoSuper，选择「修改」。
+- **卸载**　在 Windows 设置中选中 PhotoSuper，点「卸载」。核对后点「确认卸载」。作品、最近项目、偏好设置和自动恢复记录会保留。误进卸载页时按 Esc 或点「取消」。
+- **免安装**　也可以[下载 ZIP](https://github.com/RainbowLion0320/PhotoSuper/releases/latest/download/PhotoSuper-Windows-x64.zip)，完整解压后双击 `PhotoSuper.exe`，移动时保留整个文件夹。
+
+![确认卸载时会列出移除和保留的内容](../docs/windows-uninstall.png)
+
+需要 64 位 Windows 10 或 11、.NET Framework 4.8 和 Microsoft Edge WebView2 运行时。安装器提示缺少 WebView2 时，点「前往微软下载」，安装好后回到原窗口点「重新检查」。编辑器可离线使用，无需登录、Node 或本地服务。
+
+当前试用版没有代码签名。请从[项目发布页](https://github.com/RainbowLion0320/PhotoSuper/releases/latest)下载。可在 PowerShell 中用 `Get-FileHash .\PhotoSuper-Windows-x64.exe -Algorithm SHA256` 与发布页的 `SHA256SUMS.txt` 对照。校验便携版时把文件名换为 `PhotoSuper-Windows-x64.zip`。
 
 ## 颜色设置
 
@@ -29,7 +40,20 @@
 
 ## 从源码构建
 
-在项目根目录使用 Node.js 22 或更高版本、.NET 8 SDK 和 .NET Framework 4.8 开发包，执行 npm ci、npm run win。首次构建还需要从 NuGet 还原指定版本的 WebView2 SDK、WiX SDK 与中文界面扩展。产物在 build/PhotoSuper-Windows-x64 目录和同名 ZIP、MSI 及各自的 SHA-256 文件内。若仅需便携版，执行 npm run win:portable。运行 npm run win:verify-msi 可校验安装表、免安装解包与两种发行包的逐文件哈希，npm run win:smoke 从 ZIP 检查打包程序。改用 npm run win:smoke -- --msi 可在隔离的 MSI 解包目录里跑相同用例，两者都需要 Windows 桌面会话。
+使用 Node.js 22 或更高版本、.NET 8 SDK 和 .NET Framework 4.8 开发包。在项目根目录依次执行 `npm ci` 和 `npm run win`。首次构建会从 NuGet 还原锁定版本的 WebView2 SDK、WiX SDK 和 BootstrapperApplicationApi。
+
+| 命令 | 结果 |
+| --- | --- |
+| `npm run win` | 生成 `build/PhotoSuper-Windows-x64.exe`、便携目录、ZIP 和校验值 |
+| `npm run win:portable` | 只生成便携目录和 ZIP |
+| `npm run win:setup-preview` | 在 `output/setup-preview/current` 渲染原生安装与维护窗口，并检查主要按钮、默认操作和文案边界 |
+| `npm run win:verify-msi` | 从最终 EXE 提取安装界面和内置 MSI，核对版本、快捷方式、注册范围及所有程序文件的 SHA-256，不安装产品 |
+| `npm run win:setup-test` | 真实安装并移除随机标识的测试副本，检查升级、修复、取消、重装、中文目录、快捷方式、降级保护、卸载及作品保留 |
+| `npm run win:smoke` | 从 ZIP 启动隔离的编辑器测试 |
+| `npm run win:smoke -- --msi` | 在 EXE 内置安装内容的独立解包目录中跑相同测试 |
+
+除便携构建外的检查请在 `npm run win` 后按需依次执行。Windows Installer 同时只能处理一个安装事务。界面和编辑器测试需要桌面会话。安装测试把图标、注册项和快捷方式定向到独立测试位置，报告在 `output/PhotoSuper-Test-*/`。如需使用首次发布的旧版程序，执行 `npm run win:setup-test -- <0.1.0 的 ZIP 路径>`，脚本会核对原发布包的哈希。默认用当前文件模拟旧版。通过校验后再运行 `npm run release:files` 汇总发布产物。内部 MSI 由安装器管理，请直接分发 EXE。
+
 
 两种包的测试都会在 WebView2 中把 PSD 标题转换成智能对象，打开内嵌 PSB 改字，按保存更新父稿，关闭并重新打开。再拆回可编辑图层，撤销、重做并改字后重开。除窗口操作外，脚本还会检查原稿字节、子稿范围、文字坐标及隐藏备份中的原始 PSB。
 

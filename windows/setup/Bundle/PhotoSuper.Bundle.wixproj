@@ -1,0 +1,14 @@
+<Project Sdk="WixToolset.Sdk/5.0.2">
+  <PropertyGroup>
+    <OutputType>Bundle</OutputType>
+    <InstallerPlatform>x64</InstallerPlatform>
+    <OutputName>PhotoSuper-Windows-x64</OutputName>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <BundleSource Condition="'$(BundleSource)' == ''">Bundle.wxs</BundleSource>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <DefineConstants>ProductVersion=$(ProductVersion);Bootstrap=$(Bootstrap);PackageAssets=$(PackageAssets);Msi=$(Msi);Payload=$(Payload)</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(BundleSource)" />
+  </ItemGroup>
+</Project>

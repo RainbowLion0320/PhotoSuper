@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
-     xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
   <Package Name="PhotoSuper" Manufacturer="PhotoSuper" Version="$(var.ProductVersion)"
            UpgradeCode="3F712D5E-7222-49CC-95DE-6077C4AC45DF"
            Language="2052" Codepage="936" InstallerVersion="500" Scope="perUser">
@@ -12,6 +11,10 @@
             Message="请在 64 位 Windows 10 或更高版本上为当前用户安装 PhotoSuper。" />
     <Icon Id="PhotoSuper.ico" SourceFile="$(var.PackageAssets)\PhotoSuper.ico" />
     <Property Id="ARPPRODUCTICON" Value="PhotoSuper.ico" />
+    <!-- The public entry in Installed apps belongs to the bundle. -->
+    <Property Id="ARPSYSTEMCOMPONENT" Value="1" />
+    <Property Id="MSIRESTARTMANAGERCONTROL" Value="DisableShutdown" />
+    <Property Id="MSIDISABLERMRESTART" Value="1" />
 
     <StandardDirectory Id="LocalAppDataFolder">
       <Directory Id="PhotoSuperRoot" Name="PhotoSuper">
@@ -19,11 +22,14 @@
       </Directory>
     </StandardDirectory>
     <StandardDirectory Id="ProgramMenuFolder" />
+    <StandardDirectory Id="DesktopFolder" />
 
     <Feature Id="Editor" Title="PhotoSuper" Level="1">
       <Component Directory="INSTALLFOLDER" Id="DesktopEditor" Guid="1AE43C0D-4347-4F59-8F40-B17F7FBB724B">
         <RegistryValue Root="HKCU" Key="Software\PhotoSuper\Install" Name="Directory"
                        Type="string" Value="[INSTALLFOLDER]" KeyPath="yes" />
+        <RegistryValue Root="HKCU" Key="Software\PhotoSuper\Install" Name="Version"
+                       Type="string" Value="[ProductVersion]" />
         <File Id="EditorExe" Source="$(var.Payload)\PhotoSuper.exe" />
         <File Source="$(var.Payload)\PhotoSuper.exe.config" />
         <File Source="$(var.Payload)\Microsoft.Web.WebView2.Core.dll" />
@@ -41,6 +47,15 @@
         <!-- MSI only removes empty directories, never the user's profile data. -->
         <RemoveFolder Id="RemoveEmptyRoot" Directory="PhotoSuperRoot" On="uninstall" />
 
+      </Component>
+
+      <Component Directory="INSTALLFOLDER" Id="DesktopLink" Guid="D91DD936-D793-413A-A7B3-A6656CD1A1EF"
+                 Condition="DESKTOPLINK = &quot;1&quot;">
+        <RegistryValue Root="HKCU" Key="Software\PhotoSuper\Install" Name="DesktopShortcut"
+                       Type="integer" Value="1" KeyPath="yes" />
+        <Shortcut Id="DesktopShortcut" Name="PhotoSuper" Directory="DesktopFolder"
+                  Description="PhotoSuper 分层图像编辑器" Icon="PhotoSuper.ico"
+                  WorkingDirectory="INSTALLFOLDER" Target="[#EditorExe]" />
       </Component>
 
       <!-- An optional choice in Open With. Never write UserChoice or change
@@ -66,9 +81,5 @@
         <?endforeach?>
       </Component>
     </Feature>
-    <ui:WixUI Id="WixUI_Minimal" />
-    <WixVariable Id="WixUILicenseRtf" Value="$(var.PackageAssets)\License.rtf" />
-    <WixVariable Id="WixUIBannerBmp" Value="$(var.PackageAssets)\Banner.bmp" />
-    <WixVariable Id="WixUIDialogBmp" Value="$(var.PackageAssets)\Dialog.bmp" />
   </Package>
 </Wix>

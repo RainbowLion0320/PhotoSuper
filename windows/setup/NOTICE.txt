@@ -1,0 +1,13 @@
+Windows installer
+
+WiX Toolset 5.0.2 (Burn, mbanative and BootstrapperApplicationApi)
+Copyright (c) .NET Foundation and contributors. All rights reserved.
+Microsoft Reciprocal License (MS-RL)
+https://licenses.nuget.org/MS-RL
+Source: https://github.com/wixtoolset/wix/tree/aa65968c419420d32e3e1b647aea0082f5ca5b78
+
+Microsoft Edge WebView2 Loader
+Copyright (c) Microsoft Corporation.
+The redistributable license and third-party notices are included as WebView2-LICENSE.txt and WebView2-NOTICE.txt in the application folder.
+
+Editor component licenses are available under Help > About and in THIRD_PARTY_NOTICES.txt in the application folder.

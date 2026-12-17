@@ -3,7 +3,8 @@
     <OutputType>Package</OutputType>
     <InstallerPlatform>x64</InstallerPlatform>
     <OutputName>PhotoSuper-Windows-x64</OutputName>
-    <Cultures>zh-CN</Cultures>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <PackageSource Condition="'$(PackageSource)' == ''">PhotoSuper.wxs</PackageSource>
     <!-- ICE91 only concerns dual-context packages. This package rejects
          ALLUSERS and verifies the resolved user directory in verify.ps1. -->
     <SuppressIces>ICE91</SuppressIces>
@@ -11,6 +12,6 @@
     <DefineConstants>ProductVersion=$(ProductVersion);Payload=$(Payload);PackageAssets=$(PackageAssets)</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="WixToolset.UI.wixext" Version="5.0.2" />
+    <Compile Include="$(PackageSource)" />
   </ItemGroup>
 </Project>

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Bundle Name="PhotoSuper" Manufacturer="PhotoSuper" Version="$(var.ProductVersion)"
+          UpgradeCode="B2EAA86D-7FCA-40DF-9C72-B87EC5F4B840" Compressed="yes"
+          IconSourceFile="$(var.PackageAssets)\PhotoSuper.ico"
+          AboutUrl="https://github.com/RainbowLion0320/PhotoSuper">
+    <BootstrapperApplication SourceFile="$(var.Bootstrap)\PhotoSuper.Setup.exe">
+      <Payload SourceFile="$(var.Bootstrap)\PhotoSuper.Setup.exe.config" />
+      <Payload SourceFile="$(var.Bootstrap)\WixToolset.BootstrapperApplicationApi.dll" />
+      <Payload SourceFile="$(var.Bootstrap)\mbanative.dll" />
+      <Payload SourceFile="$(var.Payload)\WebView2Loader.dll" />
+    </BootstrapperApplication>
+    <Variable Name="EditorFolder" Type="string" Value="" />
+    <Variable Name="CreateDesktopLink" Type="numeric" Value="0" />
+    <Chain>
+      <MsiPackage Id="Editor" SourceFile="$(var.Msi)" Visible="no" Vital="yes" Cache="keep">
+        <MsiProperty Name="INSTALLFOLDER" Value="[EditorFolder]" />
+        <MsiProperty Name="DESKTOPLINK" Value="[CreateDesktopLink]" />
+      </MsiPackage>
+    </Chain>
+  </Bundle>
+</Wix>

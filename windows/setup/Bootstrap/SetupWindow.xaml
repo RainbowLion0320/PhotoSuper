@@ -1,0 +1,209 @@
+<Window x:Class="PhotoSuper.Setup.SetupWindow" x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        WindowStartupLocation="CenterScreen" Width="916" Height="572" WindowStyle="None"
+        AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize"
+        Title="PhotoSuper" Icon="PhotoSuper.ico" Foreground="#F4F7F7"
+        FontFamily="Segoe UI, Microsoft YaHei UI, Microsoft YaHei" FontSize="14"
+        TextOptions.TextFormattingMode="Ideal" TextOptions.TextRenderingMode="Grayscale" TextOptions.TextHintingMode="Animated"
+        UseLayoutRounding="True" PreviewKeyDown="KeyPressed" MouseLeftButtonDown="MoveWindow"
+        Closing="CheckClosing">
+  <Window.Resources>
+    <ResourceDictionary Source="Theme.xaml"/>
+  </Window.Resources>
+  <Viewbox Stretch="Uniform">
+    <Grid Width="916" Height="572">
+      <Border Margin="18" CornerRadius="17" Background="#1C2023" IsHitTestVisible="False">
+        <Border.Effect>
+          <DropShadowEffect Color="Black" ShadowDepth="3" Direction="270" BlurRadius="18" Opacity="0.42"/>
+        </Border.Effect>
+      </Border>
+      <Grid x:Name="Surface" Width="880" Height="536" Background="#1C2023">
+        <Grid.Clip>
+          <RectangleGeometry Rect="0,0,880,536" RadiusX="17" RadiusY="17"/>
+        </Grid.Clip>
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="438"/>
+          <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- The same document motif as the editor's opening sample. The type
+             and its selection are separate visual layers, not a screenshot. -->
+        <Grid x:Name="Artwork" Background="#123239" ClipToBounds="True">
+          <Image Source="landscape.png" Width="804" Height="536" Margin="-154,0,-212,0" Stretch="Fill" RenderOptions.BitmapScalingMode="HighQuality"
+                 AutomationProperties.Name="多洛米蒂山脉日照金山"/>
+          <Rectangle IsHitTestVisible="False">
+            <Rectangle.Fill>
+              <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                <GradientStop Color="#25082429" Offset="0"/>
+                <GradientStop Color="#00082429" Offset="0.48"/>
+                <GradientStop Color="#000A151E" Offset="0.72"/>
+                <GradientStop Color="#99070F16" Offset="1"/>
+              </LinearGradientBrush>
+            </Rectangle.Fill>
+          </Rectangle>
+          <Grid x:Name="Poster" IsHitTestVisible="False">
+            <StackPanel Orientation="Horizontal" Margin="37,42,0,0" HorizontalAlignment="Left" VerticalAlignment="Top">
+              <Rectangle Width="25" Height="3" Fill="#FF995E" Margin="0,0,10,0"/>
+              <TextBlock Text="F I E L D   N O T E S" FontWeight="SemiBold" FontSize="11" Foreground="#FFF8EA"/>
+            </StackPanel>
+            <Path Data="M1,19 L14,0 26,19 1,19 Z M18,19 L27,5 37,19 26,19"
+                  Stroke="#FFF8EA" StrokeThickness="1.5" StrokeLineJoin="Round"
+                  Margin="0,40,34,0" HorizontalAlignment="Right" VerticalAlignment="Top"/>
+            <Grid Width="276" Height="82" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="32,76,0,0">
+              <TextBlock Text="Dolomiti" FontFamily="Times New Roman" FontSize="73" Foreground="#FFF9EB"
+                         TextOptions.TextFormattingMode="Ideal" HorizontalAlignment="Center" Margin="0,-4,0,0"/>
+              <Grid x:Name="Frame">
+                <Border BorderBrush="#B695FFE0" BorderThickness="1" Margin="2"/>
+                <Canvas>
+                  <Rectangle Canvas.Left="0" Canvas.Top="0" Width="6" Height="6" Fill="#F1FFFA" Stroke="#389B85" StrokeThickness="0.8"/>
+                  <Rectangle Canvas.Left="135" Canvas.Top="0" Width="6" Height="6" Fill="#F1FFFA" Stroke="#389B85" StrokeThickness="0.8"/>
+                  <Rectangle Canvas.Left="270" Canvas.Top="0" Width="6" Height="6" Fill="#F1FFFA" Stroke="#389B85" StrokeThickness="0.8"/>
+                  <Rectangle Canvas.Left="0" Canvas.Top="38" Width="6" Height="6" Fill="#F1FFFA" Stroke="#389B85" StrokeThickness="0.8"/>
+                  <Rectangle Canvas.Left="270" Canvas.Top="38" Width="6" Height="6" Fill="#F1FFFA" Stroke="#389B85" StrokeThickness="0.8"/>
+                  <Rectangle Canvas.Left="0" Canvas.Top="76" Width="6" Height="6" Fill="#F1FFFA" Stroke="#389B85" StrokeThickness="0.8"/>
+                  <Rectangle Canvas.Left="135" Canvas.Top="76" Width="6" Height="6" Fill="#F1FFFA" Stroke="#389B85" StrokeThickness="0.8"/>
+                  <Rectangle Canvas.Left="270" Canvas.Top="76" Width="6" Height="6" Fill="#F1FFFA" Stroke="#389B85" StrokeThickness="0.8"/>
+                </Canvas>
+              </Grid>
+            </Grid>
+            <TextBlock Text="I T A L I A N    A L P S      /      2 0 2 6" FontFamily="Arial" FontSize="11"
+                       Foreground="#FFF8EA" Margin="37,173,0,0" VerticalAlignment="Top"/>
+            <TextBlock Text="46° 37′ N   12° 18′ E" FontFamily="Consolas" FontSize="12" Foreground="#FFF8EA"
+                       Margin="33,0,0,39" VerticalAlignment="Bottom"/>
+          </Grid>
+          <Button x:Name="ToggleType" TabIndex="7" Margin="0,0,26,26" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                  Padding="13,8" Foreground="#F9FCFB" Background="#A60A171E" BorderBrush="#3DFFFFFF"
+                  FontSize="12" AutomationProperties.Name="隐藏海报文字图层" ToolTip="试试隐藏海报中的文字" Click="TogglePoster">
+            <StackPanel Orientation="Horizontal">
+              <Grid Width="18" Height="16">
+                <Path Style="{StaticResource Stroke}" Data="M1,8 Q9,-3 17,8 Q9,19 1,8 Z M11.6,8 A2.6,2.6 0 1 1 6.4,8 A2.6,2.6 0 1 1 11.6,8"/>
+                <Path Name="Off" Style="{StaticResource Stroke}" Data="M2,1 L16,15" Visibility="Collapsed"/>
+              </Grid>
+              <TextBlock x:Name="ToggleCaption" Text="隐藏文字" Margin="8,0,0,0"/>
+            </StackPanel>
+          </Button>
+        </Grid>
+
+        <Grid Grid.Column="1">
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,10,11,0">
+            <Button Style="{StaticResource Caption}" Click="Minimize" AutomationProperties.Name="最小化" ToolTip="最小化">
+              <Path Data="M0,5 L11,5" Style="{StaticResource Stroke}" StrokeThickness="1.2" Height="10"/>
+            </Button>
+            <Button x:Name="CloseAction" Click="CloseWindow" AutomationProperties.Name="关闭" ToolTip="关闭">
+              <Button.Style>
+                <Style TargetType="Button" BasedOn="{StaticResource Caption}">
+                  <Style.Triggers>
+                    <Trigger Property="IsMouseOver" Value="True">
+                      <Setter Property="Background" Value="#BE4242"/>
+                      <Setter Property="Foreground" Value="White"/>
+                    </Trigger>
+                  </Style.Triggers>
+                </Style>
+              </Button.Style>
+              <Path Data="M0,0 L10,10 M10,0 L0,10" Style="{StaticResource Stroke}" StrokeThickness="1.25"/>
+            </Button>
+          </StackPanel>
+          <Grid Margin="44,45,44,68" KeyboardNavigation.TabNavigation="Continue">
+            <StackPanel x:Name="Body" VerticalAlignment="Center">
+              <Grid x:Name="Mark" Width="66" Height="66" Margin="-4,0,0,18" HorizontalAlignment="Left">
+                <Image Name="AppMark" RenderOptions.BitmapScalingMode="HighQuality"/>
+                <Border x:Name="StatusMark" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                        Width="26" Height="26" CornerRadius="13" BorderBrush="#1C2023" BorderThickness="2"
+                        Background="{StaticResource Mint}" Visibility="Collapsed">
+                  <Path Name="Symbol" Data="M0,5 L4,9 12,1" Stroke="#0B3228" StrokeThickness="2.1"
+                        StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Border>
+              </Grid>
+              <TextBlock x:Name="Heading" FontFamily="Segoe UI, Microsoft YaHei UI" Text="PhotoSuper" FontSize="37" FontWeight="SemiBold"
+                         Foreground="#F8FAFA" TextOptions.TextFormattingMode="Ideal" Margin="-1,0,0,9"/>
+              <TextBlock Name="Copy" FontSize="16" LineHeight="26" Foreground="#BEC6C8"
+                         AutomationProperties.LiveSetting="Polite" Text="在本机编辑照片和分层 PSD。"/>
+              <StackPanel Name="Choices" Margin="0,35,0,0">
+                <Grid Margin="-9,0,0,12">
+                  <Button Name="Options" TabIndex="2" Click="ToggleOptions" HorizontalAlignment="Left" AutomationProperties.Name="安装选项">
+                    <StackPanel Orientation="Horizontal">
+                      <Path Style="{StaticResource Stroke}" StrokeThickness="1.4"
+                            Data="M1,4 H4 M8,4 H16 M4,4 A2,2 0 1 1 8,4 A2,2 0 1 1 4,4 M1,12 H9 M13,12 H16 M9,12 A2,2 0 1 1 13,12 A2,2 0 1 1 9,12" Height="16"/>
+                      <TextBlock Name="OptionLabel" Margin="8,0,8,0" Text="安装选项"/>
+                      <Path Name="Chevron" Style="{StaticResource Stroke}" Data="M0,0 L4.5,4.5 9,0" StrokeThickness="1.4"/>
+                    </StackPanel>
+                  </Button>
+                  <TextBlock HorizontalAlignment="Right" Name="Size" FontSize="13" Foreground="{StaticResource Hint}"/>
+                </Grid>
+                <StackPanel x:Name="Advanced" Visibility="Collapsed" Margin="0,0,0,15">
+                  <Grid Margin="0,-5,-8,2" Height="30">
+                    <TextBlock Text="安装位置" FontSize="13" Foreground="{StaticResource Hint}"/>
+                    <Button Name="ResetFolder" Content="恢复默认" TabIndex="4" HorizontalAlignment="Right"
+                            Style="{StaticResource TextAction}" Padding="8,4" Click="RestoreFolder"/>
+                  </Grid>
+                  <Button Name="BrowseAction" Height="43" TabIndex="3" Background="#121618" BorderBrush="#42494D"
+                          AutomationProperties.Name="更改安装位置" Padding="12,0" HorizontalContentAlignment="Stretch" Click="Browse">
+                    <Grid>
+                      <TextBlock Name="Location" FontSize="13" Margin="0,0,62,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                      <TextBlock Text="更改…" Foreground="{StaticResource Mint}" HorizontalAlignment="Right"/>
+                    </Grid>
+                  </Button>
+                  <CheckBox Name="Shortcut" TabIndex="5" Margin="0,9,0,0" Content="在桌面创建快捷方式"/>
+                </StackPanel>
+              </StackPanel>
+              <StackPanel x:Name="Meter" Visibility="Collapsed" Margin="0,33,0,0">
+                <Grid Margin="0,0,0,11">
+                  <TextBlock x:Name="Phase" FontSize="14" Foreground="{StaticResource Hint}"/>
+                  <TextBlock x:Name="Number" FontFamily="Consolas" FontSize="16" Foreground="{StaticResource Mint}" HorizontalAlignment="Right"/>
+                </Grid>
+                <ProgressBar x:Name="Progress" Value="0" Maximum="100" AutomationProperties.Name="进度"/>
+              </StackPanel>
+              <TextBlock Name="Notice" AutomationProperties.LiveSetting="Assertive" FontSize="14" Foreground="#FFC090" Visibility="Collapsed" Margin="0,4,0,12" LineHeight="21"/>
+              <Grid x:Name="Actions" Margin="0,0,0,0">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="Auto"/>
+                  <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Button x:Name="Secondary" TabIndex="1" MinWidth="104" Margin="0,0,12,0" Style="{StaticResource Secondary}"
+                        Content="取消" Click="TakeSecondary" Visibility="Collapsed"/>
+                <Button x:Name="Primary" TabIndex="0" Grid.Column="1" Style="{StaticResource Install}" Click="TakePrimary"
+                        IsDefault="True" AutomationProperties.Name="立即安装">
+                  <StackPanel Orientation="Horizontal">
+                    <TextBlock x:Name="Call" Text="立即安装"/>
+                    <Path x:Name="Arrow" Style="{StaticResource Stroke}" StrokeThickness="1.9" Data="M1,6 L15,6 M9,0 L15,6 9,12" Margin="12,0,0,0"/>
+                  </StackPanel>
+                </Button>
+              </Grid>
+              <StackPanel x:Name="Manage" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,12,0,0" Visibility="Collapsed">
+                <Button Name="RepairAction" TabIndex="2" Content="修复安装" Click="Repair" Style="{StaticResource TextAction}"/>
+                <Rectangle Name="ManageDivider" Height="12" Width="1" Fill="#4C5254" Margin="10,0"/>
+                <Button Name="RemoveAction" TabIndex="3" Content="卸载" Click="Remove" Style="{StaticResource TextAction}"/>
+              </StackPanel>
+              <Button x:Name="Extra" TabIndex="5" Style="{StaticResource TextAction}" HorizontalAlignment="Center" Margin="0,15,0,0" Visibility="Collapsed" Click="TakeExtra"/>
+            </StackPanel>
+          </Grid>
+          <Grid Margin="44,0,36,26" VerticalAlignment="Bottom">
+            <StackPanel Orientation="Horizontal">
+              <Path Data="M0,0 H6 V6 H0 Z M7.5,0 H13.5 V6 H7.5 Z M0,7.5 H6 V13.5 H0 Z M7.5,7.5 H13.5 V13.5 H7.5 Z"
+                    Fill="#929C9F" VerticalAlignment="Center" Margin="0,0,9,0"/>
+              <TextBlock x:Name="Release" FontFamily="Segoe UI" FontSize="13" Foreground="{StaticResource Hint}"/>
+            </StackPanel>
+            <Button x:Name="License" TabIndex="6" Content="开源许可" HorizontalAlignment="Right" Style="{StaticResource TextAction}" Click="ShowLicense"/>
+          </Grid>
+          <Border Name="Legal" Background="#1C2023" Margin="0,46,0,0" Visibility="Collapsed" KeyboardNavigation.TabNavigation="Cycle">
+            <Grid Margin="39,7,39,33">
+              <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition/>
+                <RowDefinition Height="Auto"/>
+              </Grid.RowDefinitions>
+              <TextBlock FontSize="25" FontWeight="SemiBold" Text="开源许可" Margin="0,0,0,18"/>
+              <TextBox Grid.Row="1" Name="Terms" Background="#15191B" Foreground="#D2D7D8" BorderThickness="0"
+                       IsReadOnly="True" VerticalScrollBarVisibility="Auto" Padding="12,10"
+                       TextWrapping="Wrap" FontFamily="Segoe UI" FontSize="14" AutomationProperties.Name="许可文本"/>
+              <Button Grid.Row="2" Name="Back" Content="返回" Click="HideLicense" Margin="0,20,0,0" Style="{StaticResource Secondary}"/>
+            </Grid>
+          </Border>
+        </Grid>
+        <Border Grid.ColumnSpan="2" CornerRadius="17" BorderBrush="#24FFFFFF" BorderThickness="1" IsHitTestVisible="False"/>
+      </Grid>
+    </Grid>
+  </Viewbox>
+</Window>

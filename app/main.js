@@ -2132,7 +2132,7 @@ function cmd(key) {
       })
     case 'about':
       return showDialog(
-        'PhotoSuper　0.1.0',
+        'PhotoSuper　0.1.1',
         '<strong>开源分层图像编辑器 · 技术预览版</strong><div>文件在本机处理。支持 AI 指令、命令行和本地 MCP。请用副本验证 Photoshop 工作流。</div><div class="note">MIT · ag-psd · Lucide · Canvas 2D</div><details><summary>许可与开源组件</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:300px;overflow:auto;user-select:text;font-size:11px">' +
           escape($('#licenses').textContent) +
           '</pre></details>',

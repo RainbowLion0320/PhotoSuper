@@ -14,12 +14,15 @@ function record(name, bytes) {
   return row
 }
 
-for (const ext of ['msi', 'zip']) {
+const verified = JSON.parse(await read('installer/verified.json'))
+assert.equal(verified.version, JSON.parse(await readFile('package.json')).version, 'Verify the current setup before release')
+for (const ext of ['exe', 'zip']) {
   const name = 'PhotoSuper-Windows-x64.' + ext
   const bytes = await read(name)
   assert.equal((await read(name + '.sha256')).toString().trim(), record(name, bytes), name)
-  if (ext === 'msi') {
-    assert.equal(bytes.subarray(0, 8).toString('hex'), 'd0cf11e0a1b11ae1', name)
+  assert.equal(sha(bytes), verified[ext], 'Run npm run win:verify-msi on the new EXE and ZIP')
+  if (ext === 'exe') {
+    assert.equal(bytes.subarray(0, 2).toString(), 'MZ', name)
     continue
   }
   const portable = unzipSync(bytes)

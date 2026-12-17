@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <StartupObject Condition="'$(SetupPreview)' == 'true'">PhotoSuper.Setup.Preview</StartupObject>
+    <PlatformTarget>x64</PlatformTarget>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <Prefer32Bit>false</Prefer32Bit>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>PhotoSuper.Setup</AssemblyName>
+    <RootNamespace>PhotoSuper.Setup</RootNamespace>
+    <ApplicationIcon>../../../build/PhotoSuper.ico</ApplicationIcon>
+    <ApplicationManifest>../../app.manifest</ApplicationManifest>
+    <Product>PhotoSuper</Product>
+    <Description>PhotoSuper 安装与维护</Description>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="System.Windows.Forms" />
+    <PackageReference Include="WixToolset.BootstrapperApplicationApi" Version="5.0.2" />
+    <Compile Include="../../tests/SetupPreview.cs" Condition="'$(SetupPreview)' == 'true'" />
+    <Compile Include="../../tests/SetupIntegration.cs" Condition="'$(SetupIntegration)' == 'true'" />
+    <Compile Include="$(SetupIdentity)" Link="Identity.cs" />
+    <Resource Include="../../../assets/landscape.png" Link="landscape.png" />
+    <Resource Include="../../../build/PhotoSuper.ico" Link="PhotoSuper.ico" />
+    <EmbeddedResource Include="../../../LICENSE" LogicalName="license.txt" />
+  </ItemGroup>
+</Project>

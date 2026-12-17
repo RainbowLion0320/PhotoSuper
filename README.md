@@ -6,9 +6,9 @@ A local layered image editor for Windows, macOS and the browser. The editor, CLI
 
 ## 下载试用
 
-[Windows x64 安装版](https://github.com/RainbowLion0320/PhotoSuper/releases/latest/download/PhotoSuper-Windows-x64.msi) · [免安装 ZIP](https://github.com/RainbowLion0320/PhotoSuper/releases/latest/download/PhotoSuper-Windows-x64.zip) · [离线网页版](https://github.com/RainbowLion0320/PhotoSuper/releases/latest/download/PhotoSuper.html) · [版本说明与校验值](https://github.com/RainbowLion0320/PhotoSuper/releases/latest)
+[Windows x64 安装版](https://github.com/RainbowLion0320/PhotoSuper/releases/latest/download/PhotoSuper-Windows-x64.exe) · [免安装 ZIP](https://github.com/RainbowLion0320/PhotoSuper/releases/latest/download/PhotoSuper-Windows-x64.zip) · [离线网页版](https://github.com/RainbowLion0320/PhotoSuper/releases/latest/download/PhotoSuper.html) · [版本说明与校验值](https://github.com/RainbowLion0320/PhotoSuper/releases/latest)
 
-Windows 10 / 11 上可完整解压 ZIP，双击 `PhotoSuper.exe`。macOS 和其他系统可用现代浏览器直接打开下载的 `PhotoSuper.html`。首次试用可以先改示例海报的标题，存成 PSD 再重开。处理旧稿请先做副本。
+Windows 10 / 11 双击安装包，点「立即安装」。旧版用户直接点「立即更新」。[安装、修复和卸载图解](windows/README.md) · 免安装版请完整解压 ZIP，再打开 `PhotoSuper.exe`。macOS 和其他系统可用现代浏览器直接打开下载的 `PhotoSuper.html`。首次试用可以先改示例海报的标题，存成 PSD 再重开。处理旧稿请先做副本。
 
 ![PhotoSuper 中的示例海报和图层面板](docs/editor.png)
 
@@ -30,7 +30,7 @@ Windows 10 / 11 上可完整解压 ZIP，双击 `PhotoSuper.exe`。macOS 和其�
 
 ## 运行与构建
 
-从源码构建后，Windows 可以运行 `build/PhotoSuper-Windows-x64.msi` 为当前用户安装，或完整解压 `build/PhotoSuper-Windows-x64.zip`，双击其中的 `PhotoSuper.exe`。安装版在开始菜单和「打开方式」增加 PhotoSuper，保留现有默认程序。需要 .NET Framework 4.8 和 Microsoft Edge WebView2 运行时。包未签名。按 Ctrl+O 打开文档，Ctrl+Alt+O 浏览旧稿。首次按 Ctrl+S 选择工作副本，后续保存到同一文件。构建和测试见 [Windows 说明](windows/README.md)。
+从源码构建后，Windows 可以运行 `build/PhotoSuper-Windows-x64.exe` 为当前用户安装，或完整解压 `build/PhotoSuper-Windows-x64.zip`，双击其中的 `PhotoSuper.exe`。安装版在开始菜单和「打开方式」增加 PhotoSuper，保留现有默认程序。需要 .NET Framework 4.8 和 Microsoft Edge WebView2 运行时。包未签名。按 Ctrl+O 打开文档，Ctrl+Alt+O 浏览旧稿。首次按 Ctrl+S 选择工作副本，后续保存到同一文件。构建和测试见 [Windows 说明](windows/README.md)。
 
 Mac 双击 `build/PhotoSuper.app`，网页用现代浏览器打开 `build/index.html`。各版本均包含示例稿，不需要后台服务器或在线账号。从源码构建需要 Node.js 22 或更高版本。
 

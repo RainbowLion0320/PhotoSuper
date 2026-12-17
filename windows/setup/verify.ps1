@@ -5,7 +5,8 @@ Set-StrictMode -Version Latest
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
 $root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..\..')).Path
 $base = Join-Path $root 'build\PhotoSuper-Windows-x64'
-$package = $base + '.msi'
+$package = Join-Path $root 'build\installer\bin\PhotoSuper-Windows-x64.msi'
+$bundle = $base + '.exe'
 $portable = $base + '.zip'
 
 function Assert-Setup([bool]$condition, [string]$message) {
@@ -18,11 +19,43 @@ function Get-SetupHash([IO.Stream]$source) {
     finally { $source.Dispose(); $sha.Dispose() }
 }
 
-foreach ($file in $package, $portable) {
+foreach ($file in $package, $portable, $bundle) {
     $parts = (Get-Content -LiteralPath ($file + '.sha256') -Raw).Trim() -split '  '
     Assert-Setup ($parts[0] -eq (Get-SetupHash ([IO.File]::OpenRead($file))) -and
         $parts[1] -ceq [IO.Path]::GetFileName($file)) "Checksum mismatch in $file"
 }
+
+$dir = Join-Path $root ('output\installer-' + [Guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $dir | Out-Null
+$expectedVersion = (Get-Content -LiteralPath (Join-Path $root 'package.json') -Raw | ConvertFrom-Json).version
+$nuget = if ($env:NUGET_PACKAGES) { $env:NUGET_PACKAGES } else { Join-Path $env:USERPROFILE '.nuget\packages' }
+$wix = Join-Path $nuget 'wixtoolset.sdk\5.0.2\tools\net472\x64\wix.exe'
+$ux = Join-Path $dir 'Bootstrap'
+$payload = Join-Path $dir 'Payload'
+& $wix burn extract $bundle -oba $ux -o $payload
+Assert-Setup ($LASTEXITCODE -eq 0) 'Cannot extract EXE'
+$embedded = Join-Path $payload 'WixAttachedContainer\PhotoSuper-Windows-x64.msi'
+Assert-Setup ((Get-SetupHash ([IO.File]::OpenRead($embedded))) -ceq (Get-SetupHash ([IO.File]::OpenRead($package)))) 'EXE and MSI differ'
+$package = $embedded
+$meta = ([xml][IO.File]::ReadAllText((Join-Path $ux 'manifest.xml'))).BurnManifest
+Assert-Setup ($meta.Registration.Arp.DisplayName -ceq 'PhotoSuper' -and
+    $meta.Registration.PerMachine -ceq 'no' -and $meta.Registration.Version -ceq $expectedVersion -and
+    $meta.Chain.MsiPackage.Id -ceq 'Editor' -and $meta.Chain.MsiPackage.Cache -ceq 'keep' -and
+    $meta.Chain.MsiPackage.PerMachine -ceq 'no' -and $meta.Chain.MsiPackage.Version -ceq $expectedVersion -and
+    $meta.Chain.MsiPackage.UpgradeCode -eq '{3F712D5E-7222-49CC-95DE-6077C4AC45DF}') 'Unexpected bundle metadata'
+$bootstrap = Join-Path $root 'build\installer\dotnet\bin\PhotoSuper.Setup\release_win-x64'
+foreach ($name in 'PhotoSuper.Setup.exe', 'PhotoSuper.Setup.exe.config', 'mbanative.dll', 'WixToolset.BootstrapperApplicationApi.dll', 'WebView2Loader.dll') {
+    $source = if ($name -eq 'WebView2Loader.dll') { $base } else { $bootstrap }
+    $inside = Get-SetupHash ([IO.File]::OpenRead((Join-Path $ux $name)))
+    Assert-Setup ($inside -ceq (Get-SetupHash ([IO.File]::OpenRead((Join-Path $source $name))))) "Wrong bootstrap file $name"
+}
+$setupCode = [IO.File]::ReadAllBytes((Join-Path $ux 'PhotoSuper.Setup.exe'))
+foreach ($encoding in [Text.Encoding]::Unicode, [Text.Encoding]::UTF8) {
+    $body = $encoding.GetString($setupCode)
+    Assert-Setup (-not $body.Contains('PHOTOSUPER_TEST_ACTION') -and
+        -not $body.Contains('PhotoSuper-Test-') -and -not $body.Contains($root)) 'Private test code in public bootstrapper'
+}
+Write-Output "Verified EXE, its five setup files and embedded MSI $expectedVersion"
 
 function Test-SetupTables {
     $installer = New-Object -ComObject WindowsInstaller.Installer
@@ -33,6 +66,10 @@ function Test-SetupTables {
         Assert-Setup ($session.DoAction($step) -eq 1) "MSI path resolution failed at $step"
     }
     Assert-Setup ($session.Property('ProductLanguage') -eq '2052') 'Unexpected UI language'
+    Assert-Setup ($session.Property('ARPSYSTEMCOMPONENT') -eq '1') 'Only the bundle may show in Installed apps'
+    Assert-Setup ($session.Property('MSIRESTARTMANAGERCONTROL') -eq 'DisableShutdown') 'Never close editors automatically'
+    Assert-Setup (-not $session.Property('DESKTOPLINK')) 'Desktop shortcut must be opt-in'
+    Assert-Setup ($session.Property('ProductVersion') -eq $expectedVersion) 'MSI version differs from the editor'
     Assert-Setup (-not $session.Property('ALLUSERS')) 'Installation must be per user'
     $expected = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'PhotoSuper\Desktop'
     Assert-Setup ($session.Property('INSTALLFOLDER').TrimEnd('\') -eq $expected) 'Invalid user installation folder'
@@ -75,9 +112,23 @@ function Test-SetupTables {
     $query.Close()
     $query = $database.OpenView('SELECT `Directory_`, `Target` FROM `Shortcut`')
     $query.Execute()
-    $shortcut = $query.Fetch()
-    Assert-Setup ($shortcut.StringData(1) -eq 'ProgramMenuFolder' -and
-        $shortcut.StringData(2) -ceq '[#EditorExe]' -and -not $query.Fetch()) 'Start menu shortcut changed'
+    $destinations = @()
+    while ($null -ne ($shortcut = $query.Fetch())) {
+        $destinations += $shortcut.StringData(1)
+        Assert-Setup ($shortcut.StringData(2) -ceq '[#EditorExe]') 'Unexpected shortcut target'
+    }
+    Assert-Setup ($destinations.Count -eq 2 -and $destinations -contains 'ProgramMenuFolder' -and
+        $destinations -contains 'DesktopFolder') 'Shortcut destinations changed'
+    $query.Close()
+    $query = $database.OpenView('SELECT `Component`, `Condition` FROM `Component`')
+    $query.Execute()
+    $optional = $false
+    while ($null -ne ($component = $query.Fetch())) {
+        if ($component.StringData(1) -eq 'DesktopLink') {
+            $optional = $component.StringData(2) -ceq 'DESKTOPLINK = "1"'
+        }
+    }
+    Assert-Setup $optional 'Desktop link condition changed'
     $query.Close()
     Write-Output "Per-user path, Start menu shortcut, uninstall scope and $($formats.Count) Open With formats verified"
 }
@@ -85,8 +136,6 @@ Test-SetupTables
 [GC]::Collect()
 [GC]::WaitForPendingFinalizers()
 
-$dir = Join-Path $root ('output\installer-' + [Guid]::NewGuid().ToString('N'))
-New-Item -ItemType Directory -Path $dir | Out-Null
 $log = Join-Path $dir 'extract.log'
 $target = Join-Path $dir 'Administrative image'
 $arguments = '/a "' + $package + '" /qn /norestart TARGETDIR="' + $target + '" /L*v "' + $log + '"'
@@ -110,4 +159,10 @@ try {
     }
 } finally { $archive.Dispose() }
 Write-Output "Matched all $($files.Count) MSI and ZIP files by SHA-256"
+$receipt = @{
+    version = $expectedVersion
+    exe = (Get-SetupHash ([IO.File]::OpenRead($bundle))).ToLowerInvariant()
+    zip = (Get-SetupHash ([IO.File]::OpenRead($portable))).ToLowerInvariant()
+} | ConvertTo-Json
+[IO.File]::WriteAllText((Join-Path $root 'build\installer\verified.json'), $receipt, [Text.UTF8Encoding]::new($false))
 Write-Output $exe.FullName
