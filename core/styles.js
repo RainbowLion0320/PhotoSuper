@@ -89,19 +89,20 @@ function offset(e, doc) {
 export function stylePixelOffset(e, doc) {
   return offset(e, doc).map((v) => Math.sign(v) * Math.floor(Math.abs(v) + 0.50000001))
 }
-// Stroke gradients use the full half-opacity contour. A text layer
-// often has a thin fringe outside it. Cache local coordinates only,
-// so moving a layer never requires another full-canvas scan.
-const strokeBounds = new WeakMap()
-function frameBounds(layer, doc) {
+// Aligned overlays and stroke gradients both measure the unmasked half-
+// opacity contour, independent of layer opacity. Cache local coordinates
+// only, so moving a layer never requires another full-canvas scan.
+const gradientBounds = new WeakMap()
+function frameBounds(layer, doc, overlay = false) {
   const canvas = layer.canvas
   if (!canvas || layer.vectorFill || layer.sourcePaintBounds) return paintBounds(layer, doc)
   const { width: w, height: h } = canvas
-  if (!strokeBounds.has(canvas)) {
+  if (!gradientBounds.has(canvas)) {
     let left = w,
       top = h,
       right = -1,
-      bottom = -1
+      bottom = -1,
+      lastInk = -1
     const step = Math.max(1, Math.floor(524288 / w))
     for (let y = 0; y < h; y += step) {
       const rows = Math.min(h - y, step)
@@ -110,7 +111,14 @@ function frameBounds(layer, doc) {
         const end = (j + 1) * w
         let i = j * w
         while (i < end && a[i] < 0.5) i++
-        if (i === end) continue
+        if (i === end) {
+          // In float documents Photoshop includes the nonzero bottom
+          // fringe even though the other three sides use half coverage.
+          while (i > j * w && !a[i - 1]) i--
+          if (i > j * w) lastInk = y + j
+          continue
+        }
+        lastInk = y + j
         left = Math.min(left, i - j * w)
         i = end - 1
         while (a[i] < 0.5) i--
@@ -119,13 +127,18 @@ function frameBounds(layer, doc) {
         bottom = y + j
       }
     }
-    strokeBounds.set(
+    gradientBounds.set(
       canvas,
-      right < left ? null : { x: left, y: top, w: right - left + 1, h: bottom - top + 1 },
+      right < left ? null : { left, top, right, bottom, lastInk },
     )
   }
-  const b = strokeBounds.get(canvas)
-  return b ? { ...b, x: b.x + (layer.left || 0), y: b.y + (layer.top || 0) } : paintBounds(layer, doc)
+  const b = gradientBounds.get(canvas)
+  if (!b) return overlay ? { x: 0, y: 0, w: doc.width, h: doc.height } : paintBounds(layer, doc)
+  const bottom = overlay && doc.depth === 32 ? b.lastInk : b.bottom
+  return {
+    x: b.left + (layer.left || 0), y: b.top + (layer.top || 0),
+    w: b.right - b.left + 1, h: bottom - b.top + 1,
+  }
 }
 function effectPixels(e, b, alpha, doc, layer, glowPixels, depth) {
   let p
@@ -151,6 +164,8 @@ function effectPixels(e, b, alpha, doc, layer, glowPixels, depth) {
     const sourcePaintBounds = e.gradient.align === false ? null : inset(frameBounds(layer, doc), -extension)
     p = fillPixels(e.gradient, { ...layer, sourcePaintBounds }, b, doc, true)
   } else if (e.fillType === 'pattern') p = fillPixels({ ...e.pattern, type: 'pattern' }, layer, b, doc, true)
+  else if (e.gradient && e.align !== false)
+    p = fillPixels(e, { ...layer, sourcePaintBounds: frameBounds(layer, doc, true) }, b, doc, true)
   else if (e.pattern || e.gradient) p = fillPixels(e, layer, b, doc, true)
   else p = colorPixels(e.color, b)
   if (!p) return null

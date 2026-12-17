@@ -76,6 +76,12 @@ Windows Photoshop 27.4.0 的两轮对照涵盖内、外、居中描边，重叠�
 
 ASL 实现参考 [Photoshop Styles File Format](https://tonton-pixel.codeberg.page/photoshop-file-formats/styles-file-format.html) 和 [craft-psd 的 ASL 记录说明](https://github.com/storytold/craft-libs/blob/cf8322aaeb02823818499671955e6b29446b0330/crates/psd/src/asl.rs)。支持 ASL 2.3，整库读写保留原始记录及附加分组数据。选取部分预设时只带所需图案，不带原分组。无法理解的新版本条目可随整库原样导出，禁止应用。导入已有图层再导出为新样式时会生成新的预设 ID，不能保证所有库私有选项与原件一致。纹理、叠印、杂色种子、浮雕照明和效果的动画插值仍需在目标环境核对。
 
+### 渐变叠加的定位
+
+勾选「与图层对齐」时，像素层的渐变按原始像素中不透明度达到一半的范围定位。图层不透明度和用户蒙版仍在之后生效。没有像素达到一半时使用文档范围。32 位文档按实测保留下方非零的半透明边缘。取消对齐时统一按文档范围。局部打开超大文件时仍沿用源图层边界，区域外的透明轮廓可能影响结果。
+
+执行 `node tests/overlay-bounds.js output/overlay-bounds` 生成合成稿，在 Photoshop 内运行 `tests/photoshop-reopen.jsx` 选择该目录，最后执行 `python tests/check-overlay-bounds.py output/overlay-bounds`。Photoshop 27.4 的 80 份回存稿保留了渐变样式、角度、对齐、缩放和色标。独立读取 2,275,920 个 RGB 分量，按满幅 255 计最大差值为 1。样本包含线性和径向渐变、透明度阈值、蒙版与非对称外沿，未覆盖复杂嵌套组的边界。
+
 ### 内外发光和描边
 
 渐变发光按效果的大小和范围计算色带，颜色和透明度可用不同数量的标记。内发光的末端色可以延伸到图形中央，外发光在模糊范围外停止。选用「精确」时，边缘依据半透明像素和轮廓距离计算。「消除锯齿」会先对等高线分别采样再求平均。效果总不透明度仍保存原始百分数，合成时按 Photoshop 的 255 级步进计算。
