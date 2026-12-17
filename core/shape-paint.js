@@ -8,7 +8,9 @@ import { visibleMaskBox } from './mask-bounds.js'
 import { makeBlend, processBlend, clamp01, dissolved } from './blend.js'
 import { separatedMode, separate, attachProcess, processCodec, showInks } from './process-pixels.js'
 import { maxSample, sampleType } from './channel-bytes.js'
-import { attachData, normalizedOutput, quantizeTile, decodeLinear, encodeLinear } from './precision.js'
+import {
+  attachData, needsStraightAlpha, normalizedOutput, quantizeTile, decodeLinear, encodeLinear,
+} from './precision.js'
 
 export function unitPixels(v, doc) {
   if (!v) return 0
@@ -279,6 +281,9 @@ export function shapeParts(d, l, b) {
   check(stroke, '描边图案不可用')
   if (b.ink && !stroke.black) separate(stroke, b)
   const mode = s.blendMode
+  // Photoshop resolves the percentage in a vector stroke to one byte,
+  // even on a high-depth canvas. Keep the editable percentage untouched.
+  const opacity = Math.round((s.opacity ?? 1) * 255) / 255
   const blend = (b.ink ? processBlend : makeBlend)(mode, 1, true, d.depth)
   const tmp = [0, 0, 0]
   for (let i = 0, j = 0; j < coverage.length; i += 4, j++) {
@@ -288,7 +293,7 @@ export function shapeParts(d, l, b) {
       ? Math.max(0, coverage.silhouette[j] - t)
       : area * (outside ? 1 : 1 - t)
     const a = fill[i + 3] * interior
-    let strength = stroke[i + 3] * (s.opacity ?? 1)
+    let strength = stroke[i + 3] * opacity
     if (mode === 'dissolve') {
       strength = dissolved(b.x + (j % b.w), b.y + Math.floor(j / b.w), strength, 1, d.depth)
     } else if (blend && t > 0 && !outside && fill[i + 3]) {
@@ -322,10 +327,20 @@ export function shapeParts(d, l, b) {
       }
     }
     const edge = t * (inside ? area : 1) * strength
-    const total = a + edge
-    fill[i + 3] = Math.min(1, total)
     stroke[i + 3] = 1
-    coverage[j] = total > 0 ? edge / total : 0
+    if (d.depth === 8) {
+      // The two coverage bytes are resolved separately. Photoshop then
+      // quantizes their ratio to a byte before interpolating the colors.
+      // Using one floating-point lerp changes very faint colored edges.
+      const rim = Math.round(edge * 255)
+      const total = Math.round(a * 255) + rim
+      fill[i + 3] = Math.min(255, total) / 255
+      coverage[j] = total ? Math.round((rim * 255) / total) / 255 : edge || s.fillEnabled === false ? 1 : 0
+    } else {
+      const total = a + edge
+      fill[i + 3] = Math.min(1, total)
+      coverage[j] = total > 0 ? edge / total : s.fillEnabled === false ? 1 : 0
+    }
   }
   return { fill, stroke, coverage }
 }
@@ -382,6 +397,7 @@ export function shapePixels(d, l) {
   const canvas = surface(w, h),
     g = canvas.getContext('2d')
   const precise = d.depth > 8 ? normalizedOutput(w, h, d.depth) : null
+  let straight
   const ink = separatedMode(d) && processCodec(d)
   const max = ink && maxSample(d.depth)
   const Plane = ink && sampleType(d.depth)
@@ -411,9 +427,25 @@ export function shapePixels(d, l) {
     if (precise) quantizeTile(precise, tile, rgba)
     const im = g.createImageData(tile.w, tile.h)
     for (let i = 0; i < rgba.length; i++) im.data[i] = rgba[i] * 255
+    // A canvas premultiplies RGB by alpha. At alpha 1/255 even a saturated
+    // stroke would otherwise round to a primary color on export. Keep the
+    // original bytes for translucent RGB and gray layers, reusing small
+    // tiles and deferring a full-size copy until the first non-opaque tile.
+    if (!precise && !ink && (straight || needsStraightAlpha(im.data))) {
+      if (tile.w === w && tile.h === h) straight = im
+      else {
+        // Any earlier tiles were opaque, so the canvas still has exact RGB.
+        straight ??= tile.x || tile.y ? g.getImageData(0, 0, w, h) : g.createImageData(w, h)
+        const stride = tile.w * 4
+        for (let y = 0; y < tile.h; y++) {
+          const row = im.data.subarray(y * stride, (y + 1) * stride)
+          straight.data.set(row, 4 * ((tile.y + y) * w + tile.x))
+        }
+      }
+    }
     g.putImageData(im, tile.x, tile.y)
   }
-  if (precise) attachData(canvas, precise)
+  if (precise || straight) attachData(canvas, precise || straight)
   if (planes) attachProcess(canvas, planes, d.depth)
   return { canvas, left, top, right: left + w, bottom: top + h }
 }

@@ -89,7 +89,7 @@ export function invertMaskData(source, target) {
 }
 // Preserve translucent pixels before the canvas premultiplies each byte.
 // Do not keep an additional full-size copy of opaque 8-bit photographs.
-function needsStraightAlpha(samples) {
+export function needsStraightAlpha(samples) {
   for (let i = 3; i < samples.length; i += 4) if (samples[i] !== 255) return true
   return false
 }

@@ -674,7 +674,48 @@ function paintLayer(back, l, clips, b, state) {
   paintContent(back, src, l, b, state, mask, base, clips)
 }
 
+// With an opaque backdrop Photoshop blends a translucent stroke with the
+// backdrop *before* mixing the outline with the fill. The editable layer's
+// straight-alpha cache cannot encode that intermediate byte rounding. Keep
+// it intact, and use geometric coverage only for this simple display case.
+function resolveOutlineColor(back, src, l, b, doc) {
+  const s = l.vectorStroke
+  if (doc.depth !== 8 || doc.mode !== 'RGB' || b.ink || !liveOutline(l) ||
+    (s.opacity ?? 1) >= 1 || s.fillEnabled === false || l.vectorFill.type !== 'color' ||
+    s.content?.type !== 'color' || (s.blendMode ?? 'normal') !== 'normal' ||
+    (l.blendMode ?? 'normal') !== 'normal' || (l.opacity ?? 1) !== 1 ||
+    (l.fillOpacity ?? 1) !== 1 || l.transparencyShapesLayer === false ||
+    l.channelBlendingRestrictions?.length || blendIf(l.blendingRanges, false, false)) return
+  const amount = Math.round(255 * s.opacity)
+  const { fill, stroke, coverage } = shapeParts(doc, { ...l, vectorStroke: { ...s, opacity: 1 } }, b)
+  if (!coverage) return
+  for (let i = 0, j = 0; j < coverage.length; i += 4, j++) {
+    if (!coverage[j] || back[i + 3] !== 1 || !fill[i + 3]) continue
+    const alpha = Math.round(255 * fill[i + 3])
+    const weight = Math.round(255 * coverage[j])
+    // Changed or unavailable native geometry keeps its original cache.
+    const rim = Math.round(alpha * weight / 255)
+    const edge = Math.round(rim * amount / 255)
+    const sum = alpha - rim + edge
+    if (Math.round(255 * src[i + 3]) !== sum) continue
+    const ratio = sum ? Math.round(255 * edge / sum) : 0
+    let matches = true
+    for (let k = i; sum && k < i + 3; k++) {
+      const cached = Math.round(fill[k] * (255 - ratio) + stroke[k] * ratio)
+      if (cached !== Math.round(src[k] * 255)) matches = false
+    }
+    if (!matches) continue
+    for (let k = i; k < i + 3; k++) {
+      const tint = Math.round(back[k] * (255 - amount) + stroke[k] * amount)
+      src[k] = Math.round(fill[k] * (255 - weight) + (tint * weight) / 255) / 255
+    }
+    src[i + 3] = fill[i + 3]
+  }
+}
+
 function paintContent(back, src, l, b, state, mask, base, clips) {
+  if (!mask && !base && !clips.length && l.vectorStroke?.strokeEnabled)
+    resolveOutlineColor(back, src, l, b, state.doc)
   const independent = clips.length && l.blendClippendElements === false
   if (clips.length && !independent) applyClips(src, clips, b, state)
   if (independent) {
