@@ -62,7 +62,34 @@ function axisLines(path) {
   }
   return rows
 }
-function missing(data, saved = false, paths = []) {
+// Photoshop needs both the regular four-corner box and the horizontal
+// pixel scale for live polygons and stars. Older PhotoSuper writers kept
+// identical corner records in the polygon-specific box. Preserve every
+// byte of that descriptor, including keys unknown to this reader.
+function polygonFields(entry, dv, aspect) {
+  const sides = entry.at('keyOriginPolySides')
+  if (sides?.type !== 'long' || dv.getUint32(sides.data) < 3 || dv.getUint32(sides.data) > 1024) return
+  const tight = entry.at('keyOriginPolyPreviousTightBoxCorners')
+  if (tight?.type !== 'Objc' || entry.at('keyOriginPolyTrueRectCorners')?.type !== 'Objc') return
+  const fields = []
+  if (!entry.at('keyOriginBoxCorners')) {
+    for (const letter of 'ABCD') {
+      const point = tight.child?.at('rectangleCorner' + letter)?.child
+      for (const coord of ['Hrzn', 'Vrtc']) {
+        const v = point?.at(coord)
+        if (v?.type !== 'doub' || !Number.isFinite(dv.getFloat64(v.data))) return
+      }
+    }
+    fields.push(descriptorField('keyOriginBoxCorners', 'Objc', tight.payload))
+  }
+  if (!entry.at('keyOriginPolyPixelHSF')) {
+    const value = new Uint8Array(8)
+    view(value).setFloat64(0, aspect)
+    fields.push(descriptorField('keyOriginPolyPixelHSF', 'doub', value))
+  }
+  return fields
+}
+function missing(data, aspect, saved = false, paths = []) {
   const result = []
   if (data.length > 16 * 1024 * 1024) return result
   try {
@@ -73,8 +100,13 @@ function missing(data, saved = false, paths = []) {
       const axes = axisLines(paths[i])
       for (const [j, line] of objects(data, obj.at('keyDescriptorList')).entries()) {
         const type = line.at('keyOriginType')
-        if (type?.type !== 'long' || dv.getUint32(type.data) !== 4) continue
-        if (line.at('keyShapeInvalidated')?.payload[0]) continue
+        if (type?.type !== 'long' || line.at('keyShapeInvalidated')?.payload[0]) continue
+        if (dv.getUint32(type.data) === 8) {
+          const fields = polygonFields(line, dv, aspect)
+          if (fields?.length) result.push({ line, polygon: true, fields, bounds: [], booleanEdits: [] })
+          continue
+        }
+        if (dv.getUint32(type.data) !== 4) continue
         if (!line.at('keyOriginLineStart') || !line.at('keyOriginLineEnd') || !line.at('keyOriginLineWeight'))
           continue
         const fields = flags.filter((k) => !line.at(k))
@@ -88,7 +120,10 @@ function missing(data, saved = false, paths = []) {
           else if (marker.type === 'bool') booleanEdits.push(marker.data)
         }
         if (fields.length || bounds.length || booleanEdits.length)
-          result.push({ line, fields, bounds, booleanEdits })
+          result.push({
+            line, bounds, booleanEdits,
+            fields: fields.map((key) => descriptorField(key, 'bool', Uint8Array.of(key === 'keyShapeInvalidated' ? 1 : 0))),
+          })
       }
     }
   } catch {
@@ -115,8 +150,7 @@ function rewrite(data, missing, pad) {
       be32(line.items.length + fields.length),
       data.subarray(line.countPos + 4, line.end),
     )
-    for (const key of fields) {
-      const field = descriptorField(key, 'bool', Uint8Array.of(key === 'keyShapeInvalidated' ? 1 : 0))
+    for (const field of fields) {
       parts.push(field)
       growth += field.length
     }
@@ -127,21 +161,24 @@ function rewrite(data, missing, pad) {
   if (pad && growth % 4) parts.push(new Uint8Array(4 - (growth % 4)))
   return join(parts)
 }
-function walk(bytes, s, write) {
-  if (!s || s.ambiguous) return write ? bytes : 0
+function walk(bytes, s, write, aspect) {
+  const counts = { lines: 0, polygons: 0 }
+  if (!s || s.ambiguous) return write ? bytes : counts
+  const add = (edits) => {
+    for (const edit of edits) counts[edit.polygon ? 'polygons' : 'lines']++
+  }
   const parts = []
   let pos = 0,
-    growth = 0,
-    count = 0
+    growth = 0
   for (const row of s.records) {
     const tags = row.blocks.filter((b) => b.key === 'vogk')
     if (tags.length !== 1) continue
     const b = tags[0],
       data = bytes.subarray(b.data, b.end)
     const mask = row.blocks.find((b) => b.key === 'vmsk' || b.key === 'vsms')
-    const edits = missing(data, false, mask ? [bytes.subarray(mask.data + 8, mask.end)] : [])
+    const edits = missing(data, aspect, false, mask ? [bytes.subarray(mask.data + 8, mask.end)] : [])
     if (!edits.length) continue
-    count += edits.length
+    add(edits)
     if (!write) continue
     const fresh = rewrite(data, edits, true)
     const added = fresh.length - data.length
@@ -165,8 +202,11 @@ function walk(bytes, s, write) {
     // An unrelated damaged resource table is not a saved-line signature.
   }
   const data = origins.length === 1 ? origins[0].payload : null
-  const edits = data ? missing(data, true, paths) : []
-  if (!write) return count + edits.length
+  const edits = data ? missing(data, aspect, true, paths) : []
+  if (!write) {
+    add(edits)
+    return counts
+  }
   if (pos) {
     parts.push(bytes.subarray(pos))
     bytes = join(parts)
@@ -178,5 +218,5 @@ function walk(bytes, s, write) {
     bytes = replaceResources(bytes, scanPSD(bytes), new Map([[3000, rewrite(data, edits, false)]]))
   return bytes
 }
-export const missingLineFlags = (bytes, scan) => walk(bytes, scan, false)
-export const repairLineFlags = (bytes) => walk(bytes, scanPSD(bytes), true)
+export const shapeOriginGaps = (bytes, scan, aspect = 1) => walk(bytes, scan, false, aspect)
+export const repairShapeOrigins = (bytes, aspect = 1) => walk(bytes, scanPSD(bytes), true, aspect)

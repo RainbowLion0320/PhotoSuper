@@ -62,7 +62,7 @@ import { restoreToning } from './hdr-header.js'
 import { textCapabilities, typeOptions } from './text-style.js'
 import { loadPaths, pathChange, savePathResources } from './path-resources.js'
 import { missingPathOrigins, repairPathOrigins } from './path-repair.js'
-import { missingLineFlags, repairLineFlags } from './line-repair.js'
+import { shapeOriginGaps, repairShapeOrigins } from './line-repair.js'
 import { assetById, pruneAssets, saveAssets, readLinkTimes } from './linked-data.js'
 import {
   copiedPlacement,
@@ -373,7 +373,13 @@ export function openDocument(input, fileOptions = {}) {
     doc.pathOriginGaps = true
     warn('检测到空的路径形状记录，Photoshop 可能无法打开。编辑后保存、换版或迁移项目时将修复，原样另存保留原始字节。')
   }
-  const lineGaps = missingLineFlags(bytes, scan)
+  const aspect = psd.imageResources?.pixelAspectRatio?.aspect
+  if (Number.isFinite(aspect) && aspect > 0) doc.pixelAspectRatio = aspect
+  const { lines: lineGaps, polygons } = shapeOriginGaps(bytes, scan, doc.pixelAspectRatio)
+  if (polygons) {
+    doc.polygonOriginGaps = polygons
+    warn('发现 ' + polygons + ' 处多边形或星形的外框或像素比例缺失，Photoshop 打开时可能报错。编辑后保存、换版或迁移时将补齐。')
+  }
   if (lineGaps) {
     doc.lineOriginGaps = lineGaps
     warn('发现 ' + lineGaps + ' 处直线形状的范围或箭头开关不完整，可能导致 Photoshop 拒绝打开。编辑后保存、换版或迁移时将补齐。')
@@ -685,6 +691,7 @@ export function inspectDocument(d) {
     textGamma: d.textGamma,
     filterRepairs: d.filterRepairs,
     lineOriginGaps: d.lineOriginGaps,
+    polygonOriginGaps: d.polygonOriginGaps,
     selection: describeSelection(d.selection),
     dirty: dirty || !!d.conversion,
     conversion: d.conversion,
@@ -732,7 +739,7 @@ export function saveDocument(d, options = {}) {
   let bytes = encoding.dirty && d.depth === 32 ? restoreToning(encoded) : encoded
   if (d.dirty || options.repairPaths || (options.psb != null && options.psb !== !!d.psb)) {
     if (d.pathOriginGaps) bytes = repairPathOrigins(bytes)
-    if (d.lineOriginGaps) bytes = repairLineFlags(bytes)
+    if (d.lineOriginGaps || d.polygonOriginGaps) bytes = repairShapeOrigins(bytes, d.pixelAspectRatio)
   }
   return options.psb === undefined || !!d.psb === options.psb ? bytes : convertVersion(bytes, options.psb)
 }

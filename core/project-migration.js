@@ -256,13 +256,17 @@ async function migratePage(d, record, settings) {
     await remap(d, preset, record, settings)
   }
   cancelled(signal)
-  const repairPaths = !!(d.pathOriginGaps || d.lineOriginGaps) && d.compatibility.editable
+  const repairPaths = !!(d.pathOriginGaps || d.lineOriginGaps || d.polygonOriginGaps) && d.compatibility.editable
   const repairFilters = !!d.filterRepairs && d.compatibility.editable
   let bytes = saveDocument(d, { repairPaths, repairFilters })
   let reopened = verifySaved(d, bytes)
   if (repairPaths && d.lineOriginGaps) {
     check(!reopened.lineOriginGaps, '未能补齐直线形状的范围或箭头开关')
     record.warnings.push('已补齐 ' + d.lineOriginGaps + ' 处直线形状的范围或箭头开关')
+  }
+  if (repairPaths && d.polygonOriginGaps) {
+    check(!reopened.polygonOriginGaps, '未能补齐多边形或星形的外框和像素比例')
+    record.warnings.push('已补齐 ' + d.polygonOriginGaps + ' 处多边形或星形的外框和像素比例')
   }
   if (repairPaths && d.pathOriginGaps) {
     check(!reopened.pathOriginGaps, '未能修复路径形状记录')

@@ -143,6 +143,12 @@ CLI 和 MCP 的 `shape`、`editShape` 以 `dashes` 数组设置，传入 `[]` �
 
 运行 `node tests/dash-patterns.js output/dash-patterns`，在 Photoshop 运行 `tests/photoshop-reopen.jsx`，选择该目录，再执行 `python tests/check-vector-coverage.py output/dash-patterns --dashes`。Windows Photoshop 27.4 回存 72、144、300 PPI 共 27 份稿件。独立检查 1,161 层，路径、线宽、偏移和端点均保留。27 层的单值序列被 Photoshop 清空，其余序列保留。40,867,200 个分量平均绝对差 0.000607，2,472 个分量相差超过 2 级。平头 387 层全部一致，方头 384 层、圆头 228 层完全一致，局部最大差分别为 15 和 27 级。
 
+### 多边形与星形
+
+旧版 PhotoSuper 保存的多边形和星形可能只有形状专用边界，缺少常规外框和像素横向比例。Photoshop 可能已显示文稿，却在打开操作上报错。打开这类文稿后可在迁移检查中查看提示，`inspect` 返回 `polygonOriginGaps`。批量迁移、编辑后保存或 PSD 与 PSB 互转时会补齐缺项，沿用原有角点、边数、星形比例和变换。未编辑的文稿按原格式直接保存时保留输入字节。
+
+用 `node tests/polygon-fixture.js output/polygons` 生成合成稿，用 Photoshop 运行 `tests/photoshop-reopen.jsx` 并选取该目录，再运行 `python tests/check-polygons.py output/polygons`。Windows Photoshop 27.4 成功打开并回存 24 份 8、16、32 位 PSD 与 PSB。独立读回核对 48 个形状图层和 48 条保存路径的两类边界和形状参数。
+
 ### 弯曲路径上的居中虚线
 
 虚线沿每段三次曲线的水平、垂直极值分段计长。缩放画布或分块绘制时使用同一套距离，避免后面的线段跟着预览精度跳动。曲线内部折返处用圆弧连接，锚点仍按用户选定的连接方式绘制。

@@ -298,6 +298,8 @@ export function makeGeometry(d, o) {
     })
     Object.assign(origin, {
       keyOriginType: 8,
+      keyOriginBoxCorners: corners,
+      keyOriginPolyPixelHSF: d.pixelAspectRatio ?? 1,
       keyOriginPolySides: sides,
       keyOriginPolyStarRatio: ratio,
       keyOriginPolyCornerRadius: 0,
