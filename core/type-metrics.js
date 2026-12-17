@@ -1,13 +1,54 @@
 import { fontCSS } from './text-style.js'
 
+// Earlier TySh records can omit both descriptor rectangles. In a complete
+// horizontal point-type composition, /G[8] gives the advance rectangle of
+// each glyph run in the same space as the four trailing TySh coordinates.
+// Do not use partial runs, re-trace contours, or write these hints to PSD.
+const warpChildren = {
+  '/PC': ['/F'], '/F': ['/R', '/L'], '/R': ['/R', '/L'], '/L': ['/S'], '/S': ['/G'],
+}
+function warpBounds(frame, text) {
+  let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity
+  let budget = 65536, lines = 0
+  function visit(node, level) {
+    if (!node || level > 8 || --budget < 0) return false
+    const kind = node[99]
+    if (kind === '/G') {
+      const box = node[8]
+      if (!Array.isArray(box) || box.length !== 4 || !box.every(Number.isFinite)) return false
+      const [x, y, r, b] = box
+      if (r < x || b < y) return false
+      left = Math.min(left, x)
+      top = Math.min(top, y)
+      right = Math.max(right, r)
+      bottom = Math.max(bottom, b)
+      return true
+    }
+    if (kind === '/L' && ++lines > 2048) return false
+    const allowed = warpChildren[kind]
+    if (!allowed || !Array.isArray(node[6]) || !node[6].length) return false
+    for (const child of node[6])
+      if (!allowed.includes(child?.[99]) || !visit(child, level + 1)) return false
+    return true
+  }
+  if (visit(frame, 0) && right > left && bottom > top && lines === text.split('\n').length)
+    return { left, top, right, bottom }
+}
+
 // Modern Photoshop engines retain line origins in the Txt2 composition.
 // Read only recognized horizontal frames with validated local geometry.
 // Layout hints are editor data only. Never persist stale glyph arrays.
 export function rememberComposition(t, object) {
-  if (t.orientation === 'vertical' || t.textPath?.data?.type === 2 ||
-      (t.warp?.style && t.warp.style !== 'none')) return
+  if (t.orientation === 'vertical' || t.textPath?.data?.type === 2) return
   const frame = object?.[1]?.[2]?.[0]
   if (frame?.[99] !== '/PC') return
+  if (t.warp?.style && t.warp.style !== 'none') {
+    if (t.shapeType === 'point' && object[1][2].length === 1 && (!t.bounds || !t.boundingBox)) {
+      const bounds = warpBounds(frame, t.text)
+      if (bounds) t.composedWarpBounds = bounds
+    }
+    return
+  }
   const lines = []
   function collect(item, level = 0) {
     if (item?.[99] === '/L') lines.push(item)

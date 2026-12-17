@@ -44,6 +44,10 @@ function liveType(layer) {
   if (!t || t.antiAlias === 'platform') return false
   if (!needsTypeStory(t) && (layer.legacyType || t.index === -1)) return false
   if (!t.warp?.style || t.warp.style === 'none') return true
+  if (t.composedWarpBounds && (!t.bounds || !t.boundingBox)) {
+    // TySh stores single precision. Txt2 serializes decimal strings.
+    return edges.every((k) => Math.abs(t[k] - Math.fround(t.composedWarpBounds[k])) <= 1)
+  }
   // Native warped text retains separate layout and ink rectangles.
   // Photoshop uses ordinary blending for a synthesized warp cache or
   // when its trailing TySh rectangle no longer matches the layout.

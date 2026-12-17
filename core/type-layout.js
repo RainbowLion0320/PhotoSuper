@@ -607,6 +607,7 @@ export function renderType(t, original, doc) {
       bottom: logical.b,
     },
   }
+  delete rendered.text.composedWarpBounds
   if (original) retainTypeInk(original, rendered, baselines)
   return rendered
 }

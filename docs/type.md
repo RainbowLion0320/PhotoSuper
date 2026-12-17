@@ -142,9 +142,13 @@ CLI 与 MCP 的检查结果保留 `typography.path` 控制点和 `matrix`，并�
 
 ## 混合文字颜色
 
-全局文字引擎中的普通 RGB 文字按字体边缘的覆盖率，在文档 ICC 对应的曲线上混色。参照 [Adobe 颜色高级选项](https://helpx.adobe.com/photoshop/desktop/adjust-color/color-effects-techniques/color-conversion-and-advanced-color-controls.html)和 [ICC.1 曲线定义](https://archive.color.org/specification/ICC.1-2022-05.pdf#page=85)。覆盖常见矩阵配置和 8、16 位 RGB。仅有局部记录的文字、仍带旧文字标记的普通文字、缺少独立字形边界的变形文字、平台抗锯齿中的 `platform`、非 RGB 和 32 位图像沿用原混合流程。
+全局文字引擎中的普通 RGB 文字按字体边缘的覆盖率，在文档 ICC 对应的曲线上混色。参照 [Adobe 颜色高级选项](https://helpx.adobe.com/photoshop/desktop/adjust-color/color-effects-techniques/color-conversion-and-advanced-color-controls.html)和 [ICC.1 曲线定义](https://archive.color.org/specification/ICC.1-2022-05.pdf#page=85)。覆盖常见矩阵配置和 8、16 位 RGB。仅有局部记录的文字、仍带旧文字标记的普通文字、无法确认原排版边界的变形文字、平台抗锯齿中的 `platform`、非 RGB 和 32 位图像沿用原混合流程。
 
 Photoshop 的混合偏好可能随工作站变化。打开 8 位 RGB 分层稿时，编辑器在少量高对比文字边缘取样，仅对周围有一致不透明底色的样本推断设置。至少 24 个样本且超过或等于 92% 有效判断一致时，`inspect` 返回 `textGamma`。0 表示普通混色，1.1 和 1.45 分别代表两种文字混合伽马。没有可靠证据时，现代排版使用 1.45，旧版排版按普通混色。只据此选择文档参数，重新合成使用各图层实际像素。带蒙版、特效和复杂背景的稿件可能无法推断，请在目标电脑上核对。
+
+旧版 PSD 中的水平点文字经过弧形等变形后，`TySh` 可能缺少排版或字形边界。对仍有完整文档级排版的图层，编辑器合并 `Txt2` 内各行每一段的字形范围，与 `TySh` 末尾的四个坐标逐个对照。每条边偏差不超过 1 像素时可按文档混色。缺行、缺字段、边界倒置或偏差过大时沿用普通混色。只改背景时保留原有文字块，重新排版后丢弃原字形范围，改用新边界。
+
+用 `node tests/type-warp-cache.js output/type-warp-cache` 生成带两行变形文字的 PSD、换底色的副本和改字后的 PSB。运行 `python tests/check-type-warp-cache.py output/type-warp-cache` 对照文字、原有排版、变形样式和两种数学混色结果。Windows Photoshop 27.4 另测 45 份由合成稿生成的变体，分别调整边界描述、逐边改变尾部坐标，重算图与 Photoshop 回存稿的 RGB 像素一致。此项未覆盖竖排、路径文字或段落框。
 
 `node tests/type-colors.js output/native-type-color` 生成 47 份合成稿。执行 `tests/photoshop-reopen.jsx` 后运行 `python tests/check-type-colors.py output/native-type-color`。Photoshop 27.4 实测 8,847,360 个合成颜色样本，8,324,669 个完全相同，按 255 标度计算，平均绝对差约 0.024，最大差 3。使用连续覆盖率代替字形轮廓单独检查混合，另有改字并更换背景后再读回的自动测试。
 
