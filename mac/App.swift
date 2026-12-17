@@ -161,6 +161,13 @@ final class EditorApp: NSObject, NSApplicationDelegate, NSWindowDelegate,
             throw EditorError("无效的文件请求")
         }
         switch action {
+        case "updatesAtLaunch":
+            let key = "PhotoSuperCheckUpdatesAtLaunch"
+            if let enabled = value["enabled"] as? Bool { UserDefaults.standard.set(enabled, forKey: key) }
+            return UserDefaults.standard.object(forKey: key) as? Bool ?? true
+        case "updatePage":
+            guard let page = URL(string: "https://github.com/RainbowLion0320/PhotoSuper/releases/latest"),
+                  NSWorkspace.shared.open(page) else { throw EditorError("无法打开发行页面") }
         case "menuKeys":
             guard let keys = value["keys"] as? [String: [String: Any]], keys.count <= 2048 else {
                 throw EditorError("快捷键设置无效")

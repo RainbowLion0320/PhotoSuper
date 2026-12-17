@@ -76,7 +76,7 @@ run(join(fx, 'csc.exe'), [
   '/codepage:65001', resolve('windows/tests/Smoke.cs'), resolve('windows/tests/Board.cs'),
   resolve('windows/tests/Vault.cs'), resolve('windows/tests/Menus.cs'),
   resolve('windows/tests/Recent.cs'), resolve('windows/tests/Smart.cs'), resolve('windows/tests/Type.cs'),
-  resolve('windows/tests/Launch.cs'), resolve('windows/tests/Colors.cs'),
+  resolve('windows/tests/Launch.cs'), resolve('windows/tests/Colors.cs'), resolve('windows/tests/Updates.cs'),
 ])
 if (zip64) {
   console.log('Testing ZIP64 in ' + dir)

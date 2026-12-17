@@ -23,9 +23,19 @@ namespace PhotoSuper.Setup
             testPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 Identity.Root, "Reports");
             Directory.CreateDirectory(testPath);
+            if (scenario == "oneclick")
+                engine.Log(LogLevel.Standard, "One-click request: " + command.Action + " " + command.CommandLine);
             window.ShowInTaskbar = false;
             window.ShowActivated = false;
             window.Opacity = 0;
+        }
+
+        partial void TestRelaunch(ref bool handled)
+        {
+            if (!fromEditor || scenario != "oneclick" || state.Job != Job.Update ||
+                !Installation.IsEditor(Installation.Exe(state.Folder))) throw new Exception("Unexpected restart");
+            File.WriteAllText(Path.Combine(testPath, "restart.txt"), SetupModel.Version);
+            handled = true; // Never launch a real editor against the machine's user profile.
         }
 
         void Click(string name)

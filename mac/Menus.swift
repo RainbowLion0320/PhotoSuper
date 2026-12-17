@@ -372,6 +372,7 @@ extension EditorApp {
         let help = menu("帮助")
         command(help, "搜索命令…", "k", "palette")
         command(help, "键盘快捷键", "", "shortcuts")
+        command(help, "检查更新…", "", "checkUpdates")
         NSApp.helpMenu = help
         NSApp.mainMenu = main
     }

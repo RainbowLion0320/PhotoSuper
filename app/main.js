@@ -148,6 +148,8 @@ import {
   choose,
 } from './ui.js'
 
+import { currentVersion } from './update-feed.js'
+import { updateController } from './updates.js'
 import { keyboardPreferences } from './shortcut-panel.js'
 import { workspaces } from './workspace.js'
 import { viewDeck } from './view-deck.js'
@@ -460,7 +462,7 @@ function saveRegions(t,after){
     },
   })
 }
-function closeTab(t = tab, after) {
+function closeTab(t = tab, after, updating = false) {
   check(!saveBusy, '正在保存，请等写入完成后关闭文档')
   smart.validateChildren(t)
   const remove = () => {
@@ -481,20 +483,24 @@ function closeTab(t = tab, after) {
   const target = projects.get(t)
   const kind = (target?.psb ?? t.doc.psb) ? 'PSB' : 'PSD'
   const pending=t.large?.pending
-  const action = pending ? '存回大稿…' : t.nested ? '更新父文档并关闭' : target ? '保存并关闭' : '保存 ' + kind + ' 副本并关闭'
+  const action = pending ? '存回大稿…' : t.nested ? '更新父文档并关闭'
+    : updating ? target ? '保存并继续' : '保存 ' + kind + ' 副本并继续'
+      : target ? '保存并关闭' : '保存 ' + kind + ' 副本并关闭'
   const reason = pending ? '还有 '+t.large.stages.length+' 处暂存修改。单独保存当前区域不会写入整份大稿，关闭会丢弃这次合并。'
     : t.nested ? '先更新父文档才能保留智能对象的内部修改。'
-    : target ? '保存到工作副本后关闭。' : '选择工作副本的保存位置后再关闭。'
+    : updating ? target ? '将修改保存到工作副本。' : '请选择工作副本的保存位置，原稿会保留。'
+      : target ? '保存到工作副本后关闭。' : '选择工作副本的保存位置后再关闭。'
   let form, pick = false
   showDialog(
-    '关闭文档',
+    updating ? '更新前保存作品' : '关闭文档',
+    (updating ? '<div class="note">更新会重启 PhotoSuper。取消后会继续编辑，暂不更新。</div>' : '') +
     '<strong>是否保存“' + escape(t.name) + '”的更改？</strong><p>' + reason + '</p>' +
       (compatibilityFor(t.doc).warnings.length ? '<details><summary>兼容性提示</summary>' + report(t.doc) + '</details>' : ''),
     action,
     async () => {
       if (pending) {
         form.closest('dialog').close()
-        setTimeout(()=>safe(()=>saveRegions(t,()=>closeTab(t,after))),0)
+        setTimeout(()=>safe(()=>saveRegions(t,()=>closeTab(t,after,updating))),0)
         return
       }
       if (t.nested) {
@@ -505,11 +511,13 @@ function closeTab(t = tab, after) {
       buttons.forEach((button) => (button.disabled = true))
       try {
         if (!await save(t, false, pick ? target.psb : undefined) || changed(t)) return false
-        remove()
+        // Keep saved tabs open until handoff so a cancelled or failed download leaves them accessible.
+        if (updating) setTimeout(() => safe(after), 0)
+        else remove()
       } catch (error) {
         if (error.projectChanged) {
           pick = true
-          form.querySelector('[type=submit]').textContent = '另存为并关闭'
+          form.querySelector('[type=submit]').textContent = updating ? '另存为并继续' : '另存为并关闭'
         }
         throw error
       } finally {
@@ -518,6 +526,10 @@ function closeTab(t = tab, after) {
     },
     (el) => {
       form = el
+      if (updating) {
+        form.querySelector('[type=submit]').focus()
+        return
+      }
       const discard = document.createElement('button')
       discard.type = 'button'
       discard.textContent = '不保存'
@@ -540,6 +552,21 @@ function closeAll(targets = [...tabs]) {
   check(next, '请先关闭新打开的智能对象')
   activate(next)
   closeTab(next, () => closeAll(targets))
+}
+// Never discard a work-in-progress to update. Reuse the normal project,
+// nested smart object and large document save paths, including their guards.
+const updates = updateController({
+  prepare: (download) => safe(() => prepareUpdate(download)),
+  ready: () => !saveBusy && !drag && !tabs.some(changed),
+})
+function prepareUpdate(download) {
+  check(!document.querySelector('dialog[open]') && !saveBusy && !drag, '请先完成当前操作再更新')
+  const dirty = tabs.filter(changed)
+  if (!dirty.length) return download()
+  const next = dirty.reverse().find(t => !dirty.some(child => child.nested?.parent === t))
+  check(next, '请先保存智能对象的修改')
+  activate(next)
+  closeTab(next, () => prepareUpdate(download), true)
 }
 function closeWindow() {
   if (document.querySelector('dialog[open]')) return toast('请先完成或取消当前操作')
@@ -2136,9 +2163,11 @@ function cmd(key) {
         tab, current: () => tab, psb: projects.get(tab)?.psb ?? !!d.psb, apply, download,
         initial: key === 'linkBatch' ? 'link' : 'package', validate: (t) => smart.validateChildren(t),
       })
+    case 'checkUpdates':
+      return updates.show()
     case 'about':
       return showDialog(
-        'PhotoSuper　0.1.2',
+        'PhotoSuper　' + currentVersion,
         '<strong>开源分层图像编辑器 · 技术预览版</strong><div>文件在本机处理。支持 AI 指令、命令行和本地 MCP。请用副本验证 Photoshop 工作流。</div><div class="note">MIT · ag-psd · Lucide · Canvas 2D</div><details><summary>许可与开源组件</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:300px;overflow:auto;user-select:text;font-size:11px">' +
           escape($('#licenses').textContent) +
           '</pre></details>',
@@ -2765,6 +2794,7 @@ document.ondragleave = (e) => {
 document.ondrop = async (e) => {
   e.preventDefault()
   $('#drop').classList.remove('show')
+  if (document.querySelector('#updateDialog[open]')) return
   const placeImage = e.altKey,
     placeObject = e.shiftKey
   await openFiles(Array.from(e.dataTransfer.files), placeImage, placeObject)
@@ -2810,5 +2840,6 @@ async function init() {
   }
   window.photoSuperCommand = (key) => safe(() => cmd(key))
   if (desktop?.finishClose) window.photoSuperRequestClose = () => safe(closeWindow)
+  updates.start()
 }
 init()

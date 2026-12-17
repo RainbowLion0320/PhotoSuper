@@ -174,6 +174,7 @@ const commands = {
   panels: ['PanelRight', 'panels sidebar 侧栏'],
   shortcuts: ['Keyboard', 'keyboard shortcuts hotkeys KYS 快捷键'],
   editMenus: ['Menu', 'customize menus 菜单设置 隐藏 颜色'],
+  checkUpdates: ['Download', 'check for updates software version 更新 升级 自动更新 检查新版本'],
   about: ['Info', 'about photosuper'],
 }
 const toolAliases = {

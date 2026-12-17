@@ -108,6 +108,7 @@ function Invoke-SetupStep([string]$name, [string]$action, [string]$exe, [string]
         Assert-SetupCycle ((Get-FileDigest $binary) -eq (Get-FileDigest $engine)) 'Unexpected cached maintenance engine'
         $switch = '-' + $mode
     } elseif ($mode -eq 'quiet') { $switch = '-quiet' }
+    elseif ($mode -eq 'editor-update') { $switch = '-photosuper-update' }
     elseif ($mode -eq 'quiet-remove') { $switch = '-quiet -uninstall' }
     $log = Join-Path $qa ($name + '.log')
     $process = Start-Process -FilePath $binary -ArgumentList ($switch + ' -norestart -log "' + $log + '"') -WindowStyle Hidden -PassThru
@@ -150,15 +151,28 @@ Assert-SetupCycle ($inspect.Property('ProductName') -ceq $Identity -and
     $inspect.Property('UpgradeCode') -ne '{3F712D5E-7222-49CC-95DE-6077C4AC45DF}') 'Unexpected legacy MSI'
 [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($inspect)
 [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($install)
-$log = Join-Path $qa 'prior.log'
-# A pending administrative extraction temporarily owns the MSI service.
-# Only retry ERROR_INSTALL_ALREADY_RUNNING, before any install took place.
-for ($attempt = 0; $attempt -lt 12; $attempt++) {
-    $prior = Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\msiexec.exe') -WindowStyle Hidden -Wait -PassThru -ArgumentList ('/i "' + $legacy + '" /qn /norestart /L*v "' + $log + '"')
-    if ($prior.ExitCode -ne 1618 -or $attempt -eq 11) { break }
-    Start-Sleep -Seconds 5
+if ($data.priorVersion -eq '0.1.1') {
+    $priorBundle = Join-Path $qa 'prior-release\PhotoSuper-Windows-x64.exe'
+    $priorHash = (Get-Content -LiteralPath ($priorBundle + '.sha256') -Raw).Split(' ')[0]
+    Assert-SetupCycle ((Get-FileDigest $priorBundle) -eq $priorHash) 'Invalid isolated prior bundle'
+    $priorMeta = Join-Path $qa 'prior-release\ba'
+    & $wix burn extract $priorBundle -oba $priorMeta
+    Assert-SetupCycle ($LASTEXITCODE -eq 0) 'Cannot inspect prior bundle'
+    $old = ([xml][IO.File]::ReadAllText((Join-Path $priorMeta 'manifest.xml'))).BurnManifest
+    Assert-SetupCycle ($old.Registration.Arp.DisplayName -ceq $Identity -and
+        $old.Chain.MsiPackage.ProductCode -eq ('{' + $data.legacyCode + '}')) 'Unexpected prior product'
+    Invoke-SetupStep 'prior-bundle' 'install' $priorBundle
+} else {
+    $log = Join-Path $qa 'prior.log'
+    # A pending administrative extraction temporarily owns the MSI service.
+    # Only retry ERROR_INSTALL_ALREADY_RUNNING, before any install took place.
+    for ($attempt = 0; $attempt -lt 12; $attempt++) {
+        $prior = Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\msiexec.exe') -WindowStyle Hidden -Wait -PassThru -ArgumentList ('/i "' + $legacy + '" /qn /norestart /L*v "' + $log + '"')
+        if ($prior.ExitCode -ne 1618 -or $attempt -eq 11) { break }
+        Start-Sleep -Seconds 5
+    }
+    Assert-SetupCycle ($prior.ExitCode -eq 0) "Cannot install the isolated old editor ($($prior.ExitCode)). See $log"
 }
-Assert-SetupCycle ($prior.ExitCode -eq 0) "Cannot install the isolated old editor ($($prior.ExitCode)). See $log"
 Assert-SetupCycle ((Get-ItemProperty -LiteralPath $reg).Directory.TrimEnd('\') -eq $default) 'Unexpected original editor path'
 New-Item -ItemType Directory -Path (Split-Path -Parent $draft) | Out-Null
 [IO.File]::Copy($source, $project)
@@ -192,7 +206,10 @@ Assert-Installed $custom $data.version $true
 Remove-Item -LiteralPath (Join-Path $custom 'PhotoSuper.exe')
 Invoke-SetupStep 'restore-editor' 'repair' $published 'modify'
 Assert-Installed $custom $data.version $true
-Invoke-SetupStep 'in-place-upgrade' 'update' $future
+Invoke-SetupStep 'in-place-upgrade' 'oneclick' $future 'editor-update'
+$restartProof = Join-Path $local 'Reports\restart.txt'
+Assert-SetupCycle ([IO.File]::ReadAllText($restartProof) -ceq $data.next) 'Expected automatic restart after upgrade'
+Remove-Item -LiteralPath $restartProof
 Assert-Installed $custom $data.next $true
 Invoke-SetupStep 'downgrade-guard' 'older' $published
 Assert-Installed $custom $data.next $true

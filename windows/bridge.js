@@ -5,6 +5,10 @@
   const pending = new Map()
   let sequence = 0, reading
   channel.addEventListener('message', ({ data }) => {
+    if (Number.isInteger(data.updateProgress)) {
+      window.dispatchEvent(new CustomEvent('photosuper-update-progress', { detail: data.updateProgress }))
+      return
+    }
     if (data.openPending === true) {
       const job = queue.then(() => open('openPending'))
       queue = job.catch(error => call('problem', { message: String(error.message) }).catch(() => {}))

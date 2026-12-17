@@ -97,6 +97,7 @@ const css = (
       'app/project-library.css',
       'app/project-migrate.css',
       'app/recent.css',
+      'app/updates.css',
     ].map((name) => readFile(name, 'utf8')),
   )
 ).join('\n')
@@ -125,7 +126,7 @@ await writeFile(
   'build/index.html',
   `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; worker-src blob:; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src https://api.github.com/repos/RainbowLion0320/PhotoSuper/releases/latest; img-src data: blob:; worker-src blob:; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <title>PhotoSuper</title><style>${css}</style></head><body><main id="editor"></main><pre hidden id="licenses">${licenses}</pre>${models}<script>${code}</script></body></html>`,
 )
 console.log('Built build/index.html')

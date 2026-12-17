@@ -177,7 +177,7 @@ namespace PhotoSuper
             Console.WriteLine("Atomic write, cancel, range, format, moved file, same-date content conflict checks passed");
         }
 
-        private Smoke() : base(new [] { Here("原稿.psd") }, Here(launches ? "来稿/profile" : "profile"), Board)
+        private Smoke() : base(new [] { Here("原稿.psd") }, Here(launches ? "来稿/profile" : "profile"), Board, Feed)
         {
             ShowInTaskbar = false;
             Opacity = 0;
@@ -905,6 +905,7 @@ namespace PhotoSuper
                 if (saveSession)
                 {
                     await Menus();
+                    await Updates();
                     await PinTemplate();
                     await SessionDraft();
                     status = 0;

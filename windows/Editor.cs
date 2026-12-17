@@ -28,11 +28,12 @@ namespace PhotoSuper
         private readonly string userData;
         private readonly List<string> pending = new List<string>();
         private bool waitingForOpen;
-        private bool dirty, closing, requestedExit;
+        private bool dirty, closing, requestedExit, restarting;
         private Output writer;
         private readonly ClipboardTransfer clipboard;
         private readonly RecoveryVault recovery;
         private readonly RecentFiles recent;
+        private readonly DesktopUpdates updates;
         internal bool Ready { get; private set; }
         internal int OpenHandles => sources.Count;
         internal int ProjectCount => projects.Count;
@@ -42,6 +43,11 @@ namespace PhotoSuper
         {
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
+            if (args.Length == 2 && args[0] == UpdateStage.Apply)
+            {
+                UpdateStage.ApplyPortable(args);
+                return;
+            }
             var data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), Product, "WebView2");
             try
             {
@@ -54,6 +60,7 @@ namespace PhotoSuper
                     }
                     using (var editor = new Editor(DesktopSession.Files(args), data))
                     {
+                        _ = UpdateStage.CleanLater(Path.GetDirectoryName(data));
                         editor.Listen(session);
                         Application.Run(editor);
                     }
@@ -66,7 +73,7 @@ namespace PhotoSuper
             }
         }
 
-        internal Editor(string[] args, string storage, IImageBoard imageBoard = null)
+        internal Editor(string[] args, string storage, IImageBoard imageBoard = null, ReleaseFeed updateFeed = null)
         {
             clipboard = new ClipboardTransfer(imageBoard ?? new ImageBoard(() => {
                 if (!ContainsFocus) throw new IOException("请切换到 PhotoSuper 窗口后再使用剪贴板。");
@@ -77,6 +84,10 @@ namespace PhotoSuper
             var root = Path.GetDirectoryName(Path.GetFullPath(storage));
             recovery = new RecoveryVault(Path.Combine(root, "Recovery"));
             recent = new RecentFiles(root);
+            updates = new DesktopUpdates(root, percent => {
+                if (!closing && !IsDisposed && Web.CoreWebView2 != null)
+                    Web.CoreWebView2.PostWebMessageAsJson(json.Serialize(new { updateProgress = percent }));
+            }, updateFeed);
             Text = Product;
             Icon = Icon.ExtractAssociatedIcon(assembly.Location);
             StartPosition = FormStartPosition.CenterScreen;
@@ -96,7 +107,7 @@ namespace PhotoSuper
             session.Listen(paths => {
                 lock (pending)
                 {
-                    if (closing || !IsHandleCreated || pending.Count + paths.Length > 1024) return false;
+                    if (closing || restarting || !IsHandleCreated || pending.Count + paths.Length > 1024) return false;
                     pending.AddRange(paths);
                     BeginInvoke(new Action(() => {
                         if (closing || IsDisposed) return;
@@ -260,8 +271,29 @@ namespace PhotoSuper
             return files;
         }
 
+        private async Task<object> RestartForUpdate()
+        {
+            lock (pending)
+            {
+                // Check again after the asynchronous transfer, including
+                // other tabs, Explorer requests and any native writer.
+                if (!Ready || dirty || writer != null || waitingForOpen || pending.Count != 0)
+                    throw new UpdateProblem("请先完成文件操作，保存所有作品后再更新。");
+                restarting = true;
+            }
+            try
+            {
+                await updates.Install();
+                lock (pending) closing = true;
+                BeginInvoke(new Action(Close));
+                return true;
+            }
+            finally { lock (pending) restarting = false; }
+        }
+
         internal object Dispatch(Dictionary<string, object> msg)
         {
+            if (restarting) throw new UpdateProblem("正在重启 PhotoSuper，请稍候。");
             string Str(string key) => msg[key] as string ?? throw new IOException("消息格式无效。");
             long Number(string key) => Convert.ToInt64(msg[key]);
             Source FileForToken() => sources.TryGetValue(Str("token"), out var input)
@@ -366,6 +398,15 @@ namespace PhotoSuper
                     Text = (activeDirty ? "●  " : "") + Str("title") +
                         (others > 0 ? "  ·  另有 " + others + " 份未保存" : "") + "  —  " + Product;
                     return true;
+                case "update":
+                    switch (Str("step"))
+                    {
+                        case "check": case "download": return updates.Run(Str("step"));
+                        case "cancel": updates.Cancel(); return true;
+                        case "releases": DesktopUpdates.OpenReleases(); return true;
+                        case "install": return RestartForUpdate();
+                        default: throw new UpdateProblem("未知的更新操作。");
+                    }
                 case "finishClose":
                     if (!requestedExit || dirty || writer != null) return false;
                     requestedExit = false;
@@ -389,6 +430,7 @@ namespace PhotoSuper
         private void CancelWrite() { writer?.Dispose(); writer = null; }
         private void ReleaseFiles()
         {
+            updates.Dispose();
             CancelWrite();
             clipboard.Dispose();
             recovery.Dispose();
@@ -401,6 +443,7 @@ namespace PhotoSuper
         {
             base.OnFormClosing(e);
             if (e.Cancel) return;
+            if (restarting && e.CloseReason == CloseReason.UserClosing) { e.Cancel = true; return; }
             if (dirty && Ready && !closing && e.CloseReason == CloseReason.UserClosing && Web.CoreWebView2 != null)
             {
                 // Keep the window live through Save As, cancellation, and

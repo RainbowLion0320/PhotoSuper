@@ -14,7 +14,7 @@ import { createDocument, saveDocument } from '../../core/document.js'
 const args = process.argv.slice(2)
 const run = args[0] === '--run'
 if (run) args.shift()
-assert(args.length <= 1, 'Usage: npm run win:setup-test -- [old-0.1.0.zip]')
+assert(args.length <= 1, 'Usage: npm run win:setup-test -- [published-0.1.0-or-0.1.1.zip]')
 
 const name = 'PhotoSuper-Windows-x64'
 const id = randomBytes(6).toString('hex')
@@ -62,12 +62,18 @@ await writeFile(legacySource, msi
   .replace(/<Component Directory="INSTALLFOLDER" Id="DesktopLink"[\s\S]+?<\/Component>/, '')
   .replace(/<RegistryValue Root="HKCU" [^>]+Name="Version"[^>]+\/>/, ''))
 await writeFile(bundleSource, bundle)
-let payload
+let payload, priorVersion = '0.1.0'
 if (args.length) {
   const input = resolve(args[0])
   const bytes = await readFile(input)
-  assert.equal(createHash('sha256').update(bytes).digest('hex'),
-    'e0c2760d3ebfcc25a1851504bebe3192c13d20f97f6c6aab4333d22ca61af860')
+  const digest = createHash('sha256').update(bytes).digest('hex')
+  priorVersion = {
+    e0c2760d3ebfcc25a1851504bebe3192c13d20f97f6c6aab4333d22ca61af860: '0.1.0',
+    a1173343ad9f2efb96bf20816c18ea8ae2e695a7eb29e3fcb16e6c34840e67c2: '0.1.1',
+  }[digest]
+  assert(priorVersion, 'The previous ZIP must match the published file')
+  if (priorVersion === '0.1.1')
+    await writeFile(legacySource, msi.replace('<Package ', '<Package ProductCode="' + legacyCode + '" '))
   payload = join(dir, 'prior')
   await mkdir(payload)
   await copyFile(input, payload + '.zip')
@@ -79,11 +85,13 @@ if (args.length) {
 
 const config = { root, target, bundleSource, packageSource }
 await writeFile(join(target, 'identity.json'), JSON.stringify({
-  root, currentCode, legacyCode, version, next, nextCode, custom: '创作 工具',
+  root, currentCode, legacyCode, version, priorVersion, next, nextCode, custom: '创作 工具',
 }))
 await writeFile(join(target, 'sample.psd'), saveDocument(createDocument(91, 83, '#468970')))
-await buildSetup({ ...config, product: '0.1.0', packageSource: legacySource,
-  work: join(target, 'prior'), msiOnly: true, payload })
+console.log('Testing upgrade from ' + priorVersion + ' to ' + version + ' and then ' + next)
+await buildSetup({ ...config, product: priorVersion, packageSource: legacySource,
+  target: join(target, 'prior-release'), work: join(target, 'prior'),
+  msiOnly: priorVersion === '0.1.0', harness: true, payload })
 await buildSetup({ ...config, work: join(target, 'current'), harness: true })
 const nextSource = join(dir, 'Next.wxs')
 await writeFile(nextSource, msi.replace('<Package ', '<Package ProductCode="' + nextCode + '" '))

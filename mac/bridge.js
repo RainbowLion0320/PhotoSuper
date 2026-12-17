@@ -361,7 +361,10 @@
         saveProject: (name, input, psb, token = '') => writeFile(name, input, { psb, token }),
         forgetProject: (token) => post('forgetProject', { token }),
         finishClose: () => post('finishClose'),
+        update: (step) => post('update', { step }),
       } : {
+        updatePage: () => post('updatePage'),
+        updatesAtLaunch: (enabled) => post('updatesAtLaunch', typeof enabled === 'boolean' ? { enabled } : {}),
         menuKeys: (keys) => post('menuKeys', { keys }),
         segment: (data) => post('segment', data),
       }),

@@ -24,13 +24,22 @@ namespace PhotoSuper
             }
         }
 
+        private async Task DockResized()
+        {
+            // WebView can report the new viewport before delivering resize to
+            // the dock. Wait for its measured height, then assert geometry separately.
+            await WaitForPage("Math.abs(innerWidth * devicePixelRatio - " + Web.ClientSize.Width + ") <= 2 && " +
+                "Math.abs(innerHeight * devicePixelRatio - " + Web.ClientSize.Height + ") <= 2 && " +
+                "document.querySelector('#desk').style.getPropertyValue('--tool-room') === document.querySelector('#desk').clientHeight + 'px'");
+        }
+
         private async Task FitSmallWindow()
         {
             var before = Size;
             try
             {
                 Size = MinimumSize;
-                await WaitForPage("Math.abs(innerWidth * devicePixelRatio - " + Web.ClientSize.Width + ") <= 2");
+                await DockResized();
                 var layout = await Web.ExecuteScriptAsync(@"(() => {
                     const tools = document.querySelector('#tools')
                     const panel = document.querySelector('#panel')
@@ -38,6 +47,8 @@ namespace PhotoSuper
                     const compact = document.querySelector('#wsCompact')
                     const exportButton = document.querySelector('header [data-action=export]')
                     return { width:innerWidth, height:innerHeight, columns:document.querySelector('#desk').dataset.columns,
+                      measured:document.querySelector('#desk').style.getPropertyValue('--tool-room'),
+                      tools:[tools.clientHeight,tools.scrollHeight], panel:[panel.clientHeight,panel.scrollHeight],
                       fits:tools.scrollWidth <= tools.clientWidth + 1 && tools.scrollHeight <= tools.clientHeight + 1 &&
                         panel.scrollHeight <= panel.clientHeight + 1 && (rows.clientHeight >= 38 || !compact.hidden) &&
                         exportButton.getBoundingClientRect().right <= innerWidth }
@@ -56,7 +67,7 @@ namespace PhotoSuper
             {
                 Size = before;
             }
-            await WaitForPage("Math.abs(innerWidth * devicePixelRatio - " + Web.ClientSize.Width + ") <= 2");
+            await DockResized();
         }
 
         private async Task Menus()

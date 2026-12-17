@@ -16,7 +16,7 @@ namespace PhotoSuper.Setup
         Dispatcher dispatcher;
         SetupWindow window;
         IntPtr owner;
-        bool registered, prior, newer, interrupted, detected;
+        bool registered, prior, newer, interrupted, detected, fromEditor;
         volatile bool rollback, busyFiles;
         volatile int failure;
         int result = 1602;
@@ -223,6 +223,20 @@ namespace PhotoSuper.Setup
             {
                 if (!Interactive) { Exit(87); return; }
             }
+            // An editor-initiated update may only upgrade a detected install.
+            // Never silently create an installation, repair it or downgrade it.
+            if (Interactive && command.Action == LaunchAction.Install &&
+                Array.Exists((command.CommandLine ?? "").Split(' '), part => part.Trim('"') == "-photosuper-update"))
+            {
+                if (!state.Upgrading || !state.HasEditor)
+                {
+                    ExitOrShow(Page.Absent, 1605);
+                    return;
+                }
+                fromEditor = true;
+                StartEditorUpdate();
+                return;
+            }
             if (Interactive && command.Action != LaunchAction.Repair)
             {
                 if (registered) result = 0;
@@ -240,6 +254,14 @@ namespace PhotoSuper.Setup
                 return;
             }
             Begin(registered ? Job.Repair : prior ? Job.Update : Job.Install);
+        }
+
+        async void StartEditorUpdate()
+        {
+            // Allow the old editor to finish closing and release its files.
+            for (int i = 0; i < 80 && Installation.Running(state.Folder); i++)
+                await System.Threading.Tasks.Task.Delay(125);
+            if (!dispatcher.HasShutdownStarted && window.IsVisible) Begin(Job.Update);
         }
 
         void Show(Page page)
@@ -338,6 +360,12 @@ namespace PhotoSuper.Setup
                 Fail(1603, "没有找到安装好的程序。请检查文件夹权限或重新运行安装包。");
                 return;
             }
+            state.Page = Page.Done;
+            if (fromEditor && state.Job == Job.Update && !restart && OpenEditor())
+            {
+                Exit(0);
+                return;
+            }
             ExitOrShow(Page.Done, restart ? 3010 : 0);
         }
 
@@ -359,8 +387,13 @@ namespace PhotoSuper.Setup
             else Begin(state.Job);
         }
 
+        partial void TestRelaunch(ref bool handled);
+
         public bool OpenEditor()
         {
+            bool handled = false;
+            TestRelaunch(ref handled);
+            if (handled) return true;
             string file = Installation.Exe(state.Folder);
             try
             {

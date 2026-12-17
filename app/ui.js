@@ -603,6 +603,8 @@ export const menus = {
     ['palette', '查找命令与图层…', '⌘K'],
     ['shortcuts', '键盘快捷键'],
     ['compatibility', 'PSD 兼容性检查'],
+    null,
+    ['checkUpdates', '检查更新…'],
     ['about', '关于 PhotoSuper'],
   ],
 }

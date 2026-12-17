@@ -18,11 +18,15 @@ A local layered image editor for Windows, macOS and the browser. The editor, CLI
 
 Windows 10 / 11 双击安装包，点「立即安装」。旧版用户直接点「立即更新」。[安装、修复和卸载图解](windows/README.md) · 免安装版请完整解压 ZIP，再打开 `PhotoSuper.exe`。macOS 和其他系统可用现代浏览器直接打开下载的 `PhotoSuper.html`。首次试用可以先改示例海报的标题，存成 PSD 再重开。处理旧稿请先做副本。
 
+**检查更新**　从 0.1.3 起，启动时会在后台检查 GitHub 正式版。有新版时，Windows 安装版和免安装版都可以点「立即更新」。有未保存的作品会先提示保存。也可以在「帮助 → 检查更新」查看版本说明、手动检查或关闭自动检查。0.1.2 及更早版本请先手动升级一次。
+
+网页版会另行下载新的 HTML，macOS 桌面版可查看新版并从源码构建。版本检查需要联网，只获取公开发布信息。编辑、保存和导出仍可离线使用。
+
 ![PhotoSuper 中的示例海报和图层面板](docs/editor.png)
 
 ## 迁移旧稿
 
-在 0.1.2 源码版中打开旧 PSD 后，如果图层还在但画面一片空白，先[对比原预览与图层画面](docs/migration.md#打开后只看到一块纯色)，确认效果后再另存副本。
+打开旧 PSD 后，如果图层还在但画面一片空白，先[对比原预览与图层画面](docs/migration.md#打开后只看到一块纯色)，确认效果后再另存副本。
 
 交付前查看「文件 → PSD 迁移检查」。有调整层可能丢失时，选[另存分层兼容副本](docs/migration.md#分层兼容副本)，可保留上方图层供 Photoshop 编辑，回到 PhotoSuper 双击智能对象继续改内部参数。只需交付合成结果时可选[另存外观副本](docs/migration.md#调整图层与外观副本)。请单独保存分层源稿。
 
@@ -144,7 +148,7 @@ npm start
 
 ## 开发与核验
 
-- 在 Windows 上整理发布文件时，运行 `npm run win`、`node scripts/build-interop.js`，完成安装版和免安装版验证后，运行 `npm run release:files`。脚本核对两个 Windows 产物的构建摘要、便携程序嵌入的网页、测试包样稿、脚本和编辑器，然后生成 `build/PhotoSuper.html` 及 `build/SHA256SUMS.txt`。发布清单中的四个文件和清单本身。源码由 Git 标签提供。
+- Windows 本地构建请参阅[安装与测试](windows/README.md)。在发布机器上按[更新发布说明](docs/updates.md)完成签名、核验并发布。源码由 Git 标签提供。
 - `npm test` 运行离线测试。[保存机制和外部样本](docs/preservation.md) 描述原始记录、通道、未知附加块的保留策略。
 - [本阶段验收记录](docs/verification.md) 包含浏览器回归、独立解析器、原生桥接及真实 Drive 同步的测试范围。
 - [换机与同步](docs/drive.md) 说明阶段结束时的双向同步、冲突停止和本地恢复。程序本身不会把用户打开的图稿发往 Drive。
