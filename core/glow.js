@@ -68,6 +68,24 @@ function antialias(raw, i, row, map) {
   }
   return Math.floor((sum * 65280) / 9) / 65280
 }
+
+// Apply each satin ramp before subtracting the two displaced silhouettes.
+// A descending contour has the same absolute difference as an ascending
+// one. Applying the ramp to the difference would brighten the entire layer.
+export function satinShape(e, b, a, sample, margin, width) {
+  const map = contourFunction(e.contour)
+  const aa = e.antialiased && map !== clamp01 && margin > 0
+  const raw = glowField(a, sample.w, sample.h, width, 0, false, false, aa)
+  const transfer = (amount) => map(aa && amount < 256 ? 0 : amount / 65280)
+  const alpha = new Float32Array(b.w * b.h)
+  for (let y = 0, i = 0; y < b.h; y++)
+    for (let x = 0; x < b.w; x++, i++) {
+      const j = (y + margin) * sample.w + x + margin
+      alpha[i] = aa ? antialias(raw, j, sample.w, transfer) : transfer(raw[j])
+    }
+  return { alpha }
+}
+
 export function glowShape(e, b, doc, a, sample, margin, width, spread, inner) {
   const range = Math.max(1, Math.round((e.range ?? 0.5) * 255))
   const center = inner && e.source === 'center'

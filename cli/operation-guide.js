@@ -37,7 +37,7 @@ const groups = {
     blending: ['混合颜色带与挖空', 'Advanced blending, Blend If sliders and knockout.'],
     effect: [
       '图层样式、投影与描边',
-      'Edit native effects. Index and moveTo are zero-based. Use duplicate, moveTo or remove in separate steps, reset to restore defaults. Contours contain {x,y,curved} from 0 to 255. On innerGlow and outerGlow, fade out, in or opaque replaces opacity stops only. Omit fade for explicit opacity stops.',
+      'Edit native effects. Index and moveTo are zero-based. Use duplicate, moveTo or remove in separate steps, reset to restore defaults. Contours contain {x,y,curved} from 0 to 255. Satin distance has a one-pixel minimum. On innerGlow and outerGlow, fade out, in or opaque replaces opacity stops only. Omit fade for explicit opacity stops.',
     ],
     layerStyle: [
       'ASL 样式库、复制、缩放、显隐与全局光',

@@ -25,7 +25,7 @@ function spread(doc, layer, b) {
       if (!e || e.present === false || e.enabled === false || e.opacity === 0) continue
       const size = Math.round(unitPixels(e.size, doc))
       const blur = size ? Math.max(2, size) : 0
-      const [x, y] = stylePixelOffset(e, doc)
+      const [x, y] = stylePixelOffset(e, doc, key === 'satin' ? 1 : 0)
       let out
       if (key === 'stroke') {
         const width =

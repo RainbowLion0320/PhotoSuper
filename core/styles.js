@@ -2,7 +2,7 @@ import { contourFunction } from './style-contour.js'
 import { clamp01, noise } from './blend.js'
 import { cropPlane, inset, maskPlane, readChannel } from './planes.js'
 import { colorPixels, fillPixels, gradientSamples, paintBounds } from './fills.js'
-import { glowShape } from './glow.js'
+import { glowShape, satinShape } from './glow.js'
 import { chiselHeight, frameCoverage, strokeCoverage, styleBlur } from './style-distance.js'
 import { distancePlane } from './distance.js'
 import { outlineSilhouette } from './shape-paint.js'
@@ -72,22 +72,24 @@ export function styleReach(effects, doc) {
       if (key === 'bevel') {
         radius = Math.max(radius, bevelSizes(e, doc).reach + (e.style === 'stroke emboss' ? stroke : 0))
       } else if (key === 'stroke') radius = Math.max(radius, size + 2)
-      else if (['dropShadow', 'outerGlow', 'innerGlow', 'innerShadow', 'satin'].includes(key))
-        radius = Math.max(radius, Math.ceil(size) + 3 + Math.round(sizePx(e.distance, doc)))
+      else if (['dropShadow', 'outerGlow', 'innerGlow', 'innerShadow', 'satin'].includes(key)) {
+        const distance = Math.max(key === 'satin' ? 1 : 0, Math.round(sizePx(e.distance, doc)))
+        radius = Math.max(radius, Math.ceil(size) + 3 + distance)
+      }
     }
   }
   return Math.ceil(radius)
 }
-function offset(e, doc) {
+function offset(e, doc, minimum = 0) {
   const angle = (((e.useGlobalLight ? doc.globalAngle : e.angle) ?? 120) * Math.PI) / 180
-  const distance = sizePx(e.distance, doc)
+  const distance = Math.max(minimum, sizePx(e.distance, doc))
   return [-Math.cos(angle) * distance, Math.sin(angle) * distance]
 }
 // Photoshop rounds a half-pixel shadow away from the origin. Preserve
 // exact ties at 30° and 60° despite trig roundoff; bevel lighting still
 // uses the continuous unit vector above.
-export function stylePixelOffset(e, doc) {
-  return offset(e, doc).map((v) => Math.sign(v) * Math.floor(Math.abs(v) + 0.50000001))
+export function stylePixelOffset(e, doc, minimum = 0) {
+  return offset(e, doc, minimum).map((v) => Math.sign(v) * Math.floor(Math.abs(v) + 0.50000001))
 }
 // Aligned overlays and stroke gradients both measure the unmasked half-
 // opacity contour, independent of layer opacity. Cache local coordinates
@@ -182,19 +184,20 @@ function softShape(e, b, read, doc, sign = 1, inner = false, glow = false, satin
   const width = radius - spread
   const margin = sizeMargin(radius + 3, b)
   const sample = inset(b, -margin)
-  const [dx, dy] = glow ? [0, 0] : stylePixelOffset(e, doc)
+  // A legacy Satin can encode zero distance. Photoshop uses one pixel on import.
+  const [dx, dy] = glow ? [0, 0] : stylePixelOffset(e, doc, satin ? 1 : 0)
   sample.x -= dx * sign
   sample.y -= dy * sign
   let a = read(sample)
   if (inner) for (let i = 0; i < a.length; i++) a[i] = 1 - a[i]
   if (glow) return glowShape(e, b, doc, a, sample, margin, width, spread, inner)
+  if (satin) return satinShape(e, b, a, sample, margin, width)
   if (spread) {
     a = frameCoverage(a, sample.w, sample.h, spread, true)
     for (let i = 0; i < a.length; i++) a[i] = Math.ceil(a[i] * 255) / 255
   }
   if (width > 0) styleBlur(a, sample.w, sample.h, Math.max(2, width))
   a = cropPlane(a, sample.w, sample.h, margin, margin, b.w, b.h)
-  if (satin) return { alpha: a }
   const map = contourFunction(e.contour, e.antialiased)
   for (let i = 0; i < a.length; i++) {
     let v = a[i] > 0 ? map(a[i]) : 0
@@ -368,10 +371,12 @@ export function styleLayers(l, b, doc, read, shape) {
         case 'satin': {
           const { alpha: a } = softShape(e, b, read, doc, 1, false, false, true),
             { alpha: z } = softShape(e, b, read, doc, -1, false, false, true)
-          const map = contourFunction(e.contour, e.antialiased)
           for (let j = 0; j < a.length; j++) {
-            const v = map(Math.abs(a[j] - z[j]))
-            a[j] = e.invert ? 1 - v : v
+            // Keep both silhouettes in 8.8 through the subtraction. In a
+            // byte document drop the fractional byte only after inversion.
+            const v = Math.abs(Math.round(a[j] * 65280) - Math.round(z[j] * 65280))
+            const amount = e.invert ? 65280 - v : v
+            a[j] = doc.depth === 8 ? (amount >> 8) / 255 : amount / 65280
           }
           add('inside', e, a)
           break

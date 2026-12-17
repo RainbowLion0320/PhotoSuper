@@ -239,7 +239,7 @@ export function renderStyleControls(pane, e, kind, doc, original) {
         mode,
         opacity,
         angle(e, doc),
-        px('距离', 'distance', e.distance, 1000),
+        slider('距离', 'distance', Math.max(1, e.distance?.value ?? 1), 1, 1000, 'px', 0.1),
         size,
         curve('等高线', 'contour', e.contour, 'antialiased', e.antialiased),
         bool('反相', 'invert', e.invert),

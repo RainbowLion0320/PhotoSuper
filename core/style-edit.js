@@ -274,7 +274,8 @@ function editControls(doc, e, o) {
     e.blendMode = oneOf(o.blendMode, validBlend)
   }
   if (o.size !== undefined) e.size = pixels(number(o.size, 0, 500))
-  if (o.distance !== undefined) e.distance = pixels(number(o.distance, 0, 1000))
+  if (o.distance !== undefined)
+    e.distance = pixels(Math.max(kind === 'satin' ? 1 : 0, number(o.distance, 0, 1000)))
   if (o.spread !== undefined) e.choke = pixels(number(o.spread, 0, 100))
   if (o.position !== undefined) e.position = oneOf(o.position, ['inside', 'center', 'outside'])
   if (o.strength !== undefined) e.strength = number(o.strength, 0.01, 10)

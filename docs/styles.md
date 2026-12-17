@@ -82,6 +82,12 @@ ASL 实现参考 [Photoshop Styles File Format](https://tonton-pixel.codeberg.pa
 
 执行 `node tests/overlay-bounds.js output/overlay-bounds` 生成合成稿，在 Photoshop 内运行 `tests/photoshop-reopen.jsx` 选择该目录，最后执行 `python tests/check-overlay-bounds.py output/overlay-bounds`。Photoshop 27.4 的 80 份回存稿保留了渐变样式、角度、对齐、缩放和色标。独立读取 2,275,920 个 RGB 分量，按满幅 255 计最大差值为 1。样本包含线性和径向渐变、透明度阈值、蒙版与非对称外沿，未覆盖复杂嵌套组的边界。
 
+### 光泽
+
+光泽使用两个方向相反的轮廓。先分别模糊、应用等高线和消除锯齿，再取两者的差值，最后应用反相。距离最小为 1 像素。旧文件如果写有 0，预览按 1 像素处理，未编辑的原记录保留。大小仍可为 0，投影和内阴影也可使用 0 距离。
+
+执行 `node tests/satin.js output/satin`，在 Photoshop 运行 `tests/photoshop-reopen.jsx` 并选中生成的目录，然后执行 `python tests/check-satin.py output/satin`。Photoshop 27.4 回存了 100 份矩形和椭圆稿，独立读回核对了图层、混合模式、颜色、角度、距离、大小、反相、消除锯齿和曲线控制点。60 份 8 位稿的 3,110,400 个 RGB 分量中 420 个相差 1，其余一致。16 位和 32 位各 20 份，换算到满幅 255 后最大差值均小于 0.016。上述实测使用正常混合、白底黑色光泽，未涵盖全部混合模式。
+
 ### 内外发光和描边
 
 渐变发光按效果的大小和范围计算色带，颜色和透明度可用不同数量的标记。内发光的末端色可以延伸到图形中央，外发光在模糊范围外停止。选用「精确」时，边缘依据半透明像素和轮廓距离计算。「消除锯齿」会先对等高线分别采样再求平均。效果总不透明度仍保存原始百分数，合成时按 Photoshop 的 255 级步进计算。
