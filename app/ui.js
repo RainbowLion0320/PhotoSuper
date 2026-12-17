@@ -1,5 +1,7 @@
 import { rawExtensions } from '../core/raw-options.js'
 import { layerMenus } from './layer-menu.js'
+import { menuController } from './popup-menu.js'
+import { bindStrip } from './strip.js'
 import { filterCatalog, filterTypes, filterGroups } from '../core/filter-catalog.js'
 import { adjustmentNames } from '../core/adjustment-edit.js'
 import { blendNames } from '../core/blend.js'
@@ -72,6 +74,59 @@ export const tools = [
 ]
 export const names = { ...blendNames, 'pass through': '穿透' }
 export const submenus = {
+  更多存储格式: [
+    ['eps', '存储 EPS / DCS 副本…'],
+    ['lightWrite', '存储 OpenEXR / HDR / PFM 副本…'],
+    ['pdf', '存储 Photoshop PDF 副本…'],
+    ['pdfBook', '导出多页 PDF…'],
+    ['tiff', '存储 TIFF 副本…'],
+    ['tiffBook', '导出多页 TIFF…'],
+  ],
+  导出更多内容: [
+    ['lutExport', '导出颜色查找表…'],
+    ['slice:archive', '导出切片与网页…'],
+    ['board:archive', '画板导出到文件…'],
+    ['comp:archive', '图层复合导出到文件…'],
+    ['frame:export', '导出动画…'],
+    null,
+    ['variables:import', '导入变量数据组…'],
+    ['variables:export', '数据组作为文件…'],
+  ],
+  版本与副本: [
+    ['checkpoint', '保存命名版本…'],
+    ['versions', '版本与恢复…'],
+    null,
+    ['protectedCopy', '另存分层兼容副本…'],
+    ['appearanceCopy', '另存外观副本…'],
+    ['largeSave', '存回大文档副本…'],
+  ],
+  填充与形状: [
+    ['path-fill', '新建填充图层…'],
+    ['pattern:layer', '新建图案填充…'],
+    ['pattern:edit', '编辑图案填充…'],
+    ['pattern:smooth', '旧版图案缩放…'],
+    null,
+    ['path-edit', '形状属性…'],
+  ],
+  图层蒙版: [
+    ['mask', '从选区添加蒙版'],
+    ['maskOptions', '蒙版属性…'],
+    ['invertMask', '反相蒙版'],
+    ['removeMask', '移除蒙版'],
+    null,
+    ['path-mask', '添加矢量蒙版'],
+    ['path-maskOptions', '矢量蒙版属性…'],
+    ['path-removeMask', '移除矢量蒙版'],
+  ],
+  从选区新建: [
+    ['sel:cut', '通过剪切的图层', '⇧⌘J'],
+    ['sel:copyMerged', '从选区拷贝所有可见图层'],
+  ],
+  调整图层选项: [
+    ['curves', '新建曲线图层…', '⇧⌘M'],
+    ['editCurves', '编辑曲线…'],
+    ['invertLayer', '新建反相调整图层'],
+  ],
   排列: [
     ['arrange:window', '为当前文档新建窗口'],
     ['arrange:columns', '双联垂直'],
@@ -99,8 +154,6 @@ export const submenus = {
     ['variables:sets', '数据组…'],
   ],
   自动: [
-    ['menu:文件', '‹　文件'],
-    null,
     ['action:batch', '批处理…'],
     ['combine:panorama', 'Photomerge 全景图…'],
     ['combine:hdr', '合并到 HDR Pro…'],
@@ -108,8 +161,6 @@ export const submenus = {
     ['combine:exposure', '曝光融合…'],
   ],
   脚本: [
-    ['menu:文件', '‹　文件'],
-    null,
     ['combine:layers', '将文件载入堆栈…'],
     ['combine:statistics', '统计…'],
   ],
@@ -124,14 +175,12 @@ export const submenus = {
     ['style:light', '全局光…'],
   ],
   拾色器: [
-    ['menu:编辑', '‹　编辑'],
     ['foreColor', '设置前景色…'],
     ['backColor', '设置背景色…'],
     ['swap', '交换前景色和背景色', 'X'],
     ['defaultColors', '恢复默认前景色和背景色', 'D'],
   ],
   分析: [
-    ['menu:图像', '‹　图像'],
     ['analysis:scale', '设置测量比例…'],
     ['analysis:marker', '置入比例标记…'],
     ['analysis:record', '记录测量…'],
@@ -146,8 +195,6 @@ export const submenus = {
   ],
   ...layerMenus,
   选择性粘贴: [
-    ['menu:编辑', '‹　编辑'],
-    null,
     ['clip:inPlace', '原位粘贴', '⇧⌘V'],
     ['clip:inside', '贴入', '⇧⌥⌘V'],
     ['clip:outside', '贴入外部'],
@@ -170,8 +217,6 @@ export const submenus = {
     ['selTool:object', '对象选择'],
   ],
   修改选区: [
-    ['menu:选择', '‹　选择'],
-    null,
     ['sel:border', '边界…'],
     ['sel:smooth', '平滑…'],
     ['sel:expand', '扩展…'],
@@ -182,8 +227,6 @@ export const submenus = {
     filterGroups.map((g) => [
       '滤镜 · ' + g,
       [
-        ['menu:滤镜', '‹　滤镜'],
-        null,
         ...filterTypes
           .filter((kind) => filterCatalog[kind].group === g && kind !== 'liquify')
           .map((kind) => ['fx:' + kind, filterCatalog[kind].label + '…']),
@@ -191,7 +234,6 @@ export const submenus = {
     ]),
   ),
   模式: [
-    ['menu:图像', '‹　图像'],
     ['mode:Bitmap', '位图…'],
     ['mode:Duotone', '双色调…'],
     ['mode:Indexed', '索引颜色…'],
@@ -208,8 +250,6 @@ export const submenus = {
     ['mode:table', '颜色表…'],
   ],
   图像旋转: [
-    ['menu:图像', '‹　图像'],
-    null,
     ['rotate180', '180°'],
     ['rotateCW', '90° 顺时针'],
     ['rotateCCW', '90° 逆时针'],
@@ -337,40 +377,29 @@ export const menus = {
     ['library', '文稿浏览器…', '⌥⌘O'],
     ['largeOpen', '分区打开大文档…'],
     ['rawOpen', '打开相机 RAW…'],
+    ['demo', '打开示例'],
+    null,
     ['place', '置入图片…'],
     ['smart-place', '置入嵌入对象…'],
     ['smart-link', '置入链接对象…'],
-    ['demo', '打开示例'],
     null,
     ['save', '保存或更新智能对象…', '⌘S'],
     ['smart-saveCopy', '另存为…', '⇧⌘S'],
     ['saveCopy', '存储 PSD 或 PSB 副本…', '⌥⌘S'],
-    ['protectedCopy', '另存分层兼容副本…'],
-    ['appearanceCopy', '另存外观副本…'],
-    ['migration', 'PSD 迁移检查…'],
-    ['linkPackage', '打包文档与素材…'],
-    ['largeSave', '存回大文档副本…'],
-    ['eps', '存储 EPS / DCS 副本…'],
-    ['lightWrite', '存储 OpenEXR / HDR / PFM 副本…'],
-    ['pdf', '存储 Photoshop PDF 副本…'],
-    ['pdfBook', '导出多页 PDF…'],
-    ['tiff', '存储 TIFF 副本…'],
-    ['tiffBook', '导出多页 TIFF…'],
-    ['checkpoint', '保存命名版本…'],
-    ['menu:自动', '自动', '›'],
-    ['menu:脚本', '脚本', '›'],
-    ['versions', '版本与恢复…'],
+    ['menu:更多存储格式', '更多存储格式', '›'],
+    ['menu:版本与副本', '版本与副本', '›'],
     ['export', '导出图像…', '⇧⌥⌘W'],
-    ['variables:import', '导入变量数据组…'],
-    ['variables:export', '数据组作为文件…'],
-    ['lutExport', '导出颜色查找表…'],
-    ['slice:archive', '导出切片与网页…'],
-    ['board:archive', '画板导出到文件…'],
-    ['comp:archive', '图层复合导出到文件…'],
-    ['frame:export', '导出动画…'],
-    ['fileInfo', '文件简介…', '⇧⌥⌘I'],
+    ['menu:导出更多内容', '导出更多内容', '›'],
+    ['linkPackage', '打包文档与素材…'],
+    null,
+    ['migration', 'PSD 迁移检查…'],
     ['compatibility', 'PSD 兼容性检查'],
     ['proof', '像素与结构对照…'],
+    ['rebuildComposite', '按图层重建预览…'],
+    null,
+    ['menu:自动', '自动', '›'],
+    ['menu:脚本', '脚本', '›'],
+    ['fileInfo', '文件简介…', '⇧⌥⌘I'],
     null,
     ['closeTab', '关闭当前文档', '⌘W'],
     ['closeAll', '全部关闭', '⌥⌘W'],
@@ -437,46 +466,31 @@ export const menus = {
   ],
   图层: [
     ['newLayer', '新建像素图层', '⇧⌘N'],
+    ['addText', '新建文字图层…'],
+    ['duplicateLayer', '复制图层'],
+    ['duplicate', '通过拷贝的图层', '⌘J'],
+    ['menu:从选区新建', '从选区新建', '›'],
+    ['rename', '重命名…'],
+    null,
     ['menu:管理图层', '排列、编组与链接', '›'],
     ['menu:对齐与分布', '对齐与分布', '›'],
     ['menu:图层标记', '颜色标记', '›'],
+    ['menu:合并与盖印', '合并与盖印', '›'],
+    null,
     ['layers:blend', '混合选项…'],
-    ['menu:画板', '画板', '›'],
-    ['slice:fromLayer', '基于图层新建切片'],
+    ['styles', '图层样式…'],
+    ['menu:管理样式', '管理样式', '›'],
+    ['menu:图层蒙版', '图层蒙版', '›'],
+    ['clipLayer', '创建或释放剪贴蒙版', '⌥⌘G'],
+    null,
     ['menu:智能对象', '智能对象', '›'],
     ['menu:调整', '新建调整图层', '›'],
     ['editAdjustment', '编辑调整图层…'],
-    ['curves', '新建曲线图层…', '⇧⌘M'],
-    ['editCurves', '编辑曲线…'],
-    ['invertLayer', '新建反相调整图层'],
-    ['path-fill', '新建填充图层…'],
-    ['pattern:layer', '新建图案填充…'],
-    ['pattern:edit', '编辑图案填充…'],
-    ['pattern:smooth', '旧版图案缩放…'],
-    ['path-edit', '形状属性…'],
-    ['path-mask', '添加矢量蒙版'],
-    ['path-maskOptions', '矢量蒙版属性…'],
-    ['path-removeMask', '移除矢量蒙版'],
-    ['addText', '新建文字图层…'],
-    ['editText', '编辑文字…'],
-    ['duplicateLayer', '复制图层'],
-    ['duplicate', '通过拷贝的图层', '⌘J'],
-    ['sel:cut', '通过剪切的图层', '⇧⌘J'],
-    ['sel:copyMerged', '从选区拷贝所有可见图层'],
-    ['group', '编组', '⌘G'],
-    ['layers:ungroup', '取消编组', '⇧⌘G'],
-    ['menu:合并与盖印', '合并与盖印', '›'],
-    ['clipLayer', '创建或释放剪贴蒙版', '⌥⌘G'],
-    ['styles', '图层样式…'],
-    ['menu:管理样式', '管理样式', '›'],
-    ['rename', '重命名…'],
+    ['menu:调整图层选项', '调整图层选项', '›'],
+    ['menu:填充与形状', '填充与形状', '›'],
     null,
-    ['raise', '上移一层', '⌘]'],
-    ['lower', '下移一层', '⌘['],
-    ['mask', '从选区添加蒙版'],
-    ['maskOptions', '蒙版属性…'],
-    ['invertMask', '反相蒙版'],
-    ['removeMask', '移除蒙版'],
+    ['menu:画板', '画板', '›'],
+    ['slice:fromLayer', '基于图层新建切片'],
     null,
     ['delete', '删除图层'],
   ],
@@ -592,18 +606,19 @@ export const menus = {
     ['about', '关于 PhotoSuper'],
   ],
 }
-export function mount() {
+let openPopup
+export function mount(decorateMenu) {
   $('#editor').innerHTML = `
  <header><div id="brand">${logo}<b>PhotoSuper</b></div>
- <nav>${Object.keys(menus)
-   .map((m) => `<button data-menu="${m}">${m}</button>`)
+ <nav role="menubar" aria-label="主菜单">${Object.keys(menus)
+   .map((m) => `<button role="menuitem" aria-haspopup="menu" aria-expanded="false" data-menu="${m}">${m}</button>`)
    .join('')}</nav>
  <span class="grow"></span>
  ${btn('workspace:picker', 'PanelRight', '切换工作区', '<span>基本功能</span>' + icon('ChevronDown', 11), 16, 'id="workspaceName"')}
  ${btn('palette', 'Search', '查找命令与图层 ⌘K', '<span>快速查找</span><kbd>⌘K</kbd>', 15, 'id="quick"')}
  ${btn('console', 'Terminal', 'AI 控制台', '<span>AI 控制台</span>', 16, 'class="consolebtn"')}${line}
  ${btn('library', 'Grid2x2', '文稿浏览器 ⌥⌘O', '', 17)}${btn('open', 'FolderOpen', '打开文件 ⌘O', '<span>打开</span>', 17)}${btn('save', 'Save', '保存 PSD 副本 ⌘S', '<span>保存 PSD</span>')}
- ${btn('largeSave', 'Save', '存回原尺寸大文档副本', '<span>存回大稿</span>', 16, 'id="saveLarge" hidden')}
+ ${btn('largeSave', 'SaveAll', '存回原尺寸大文档副本', '<span>存回大稿</span>', 16, 'id="saveLarge" hidden')}
  ${btn('export', 'Download', '导出图像 ⇧⌥⌘W', '<b>导出</b>', 15, 'class="primary"')}</header>
  <section id="options"><div id="currentTool"></div>${line}<div id="context"></div><span class="grow"></span>
  ${btn('undo', 'Undo2', '撤销 ⌘Z')}${btn('redo', 'Redo2', '重做 ⇧⌘Z')}${line}${btn('fit', 'Maximize', '适合窗口 ⌘0')}${btn('panels', 'PanelRight', '显示或隐藏面板 Tab')}</section>
@@ -615,7 +630,7 @@ export function mount() {
    .join('')}
  ${btn('workspace:more', 'Ellipsis', '更多工具', '', 17, 'id="wsExtras" hidden')}
  <button id="quickMode" data-action="sel:quickMask" title="快速蒙版 Q · 右键设置" aria-label="快速蒙版">${icon('SquareSplitVertical', 18)}</button>
- <div id="colors"><button data-action="backColor" title="背景色"></button><button data-action="foreColor" title="前景色"></button>${btn('swap', 'ArrowLeftRight', '交换颜色 X', '', 12)}</div>
+ <div id="colors"><button data-action="backColor" title="背景色" aria-label="背景色"></button><button data-action="foreColor" title="前景色" aria-label="前景色"></button>${btn('swap', 'ArrowLeftRight', '交换颜色 X', '', 12)}</div>
  </aside>
  <div id="center">
  <div id="tabbar"><div id="tabs"></div>${btn('new', 'Plus', '新建文档 ⌘N')}<span class="grow"></span>${btn('arrange:menu', 'Columns2', '排列文档与多视图', '', 15, 'id="arrange"')}<span id="viewControls" hidden></span><button id="recover" data-action="versions" aria-label="版本与恢复">${icon('History', 15)}</button></div>
@@ -624,7 +639,7 @@ export function mount() {
  <canvas id="rt"></canvas><canvas id="rl"></canvas><div id="corner"></div></div></div>
  <section id="timeline" aria-label="时间轴" hidden></section>
  <footer>${btn('zoomOut', 'Minus', '缩小', '', 14)}<button data-action="actual" id="zoom" title="实际大小"></button>${btn('zoomIn', 'Plus', '放大', '', 14)}${line}<span id="dimensions"></span><button id="lightMeter" data-action="lightView" title="32 位预览选项，仅改变显示" hidden></button><button id="iccSpace" data-action="profile:proof"></button>
- <button id="selStatus" hidden data-action="sel:refine"></button><span id="coords"></span><span class="grow"></span><button data-action="compatibility" id="status"></button></footer>
+ <button id="selStatus" hidden data-action="sel:refine"></button><span id="coords"></span><span class="grow"></span><button id="previewAction" hidden></button><button data-action="compatibility" id="status"></button></footer>
  </div>
  <aside id="panel">
  <div class="sectionTabs" id="upperTabs"><button data-upper="color" class="active">颜色</button><button data-upper="swatches">色板</button><button data-upper="properties">属性</button><button data-upper="comps">图层复合</button>
@@ -643,6 +658,16 @@ export function mount() {
  <input type="color" id="chooser" class="visuallyhidden">
  <div id="toast" hidden></div><div id="menu" hidden></div>
  <dialog id="modal"></dialog>`
+  bindStrip($('#context'), '工具选项')
+  bindStrip($('#tabs'), '文档标签')
+  openPopup = menuController({
+    host: $('#menu'),
+    bar: $('#editor > header nav'),
+    entries: (key) => menus[key] || submenus[key],
+    preferences: () => menuPreferences,
+    shortcut: displayKey,
+    decorate: decorateMenu,
+  })
 }
 let timeout
 export function toast(message, error = false) {
@@ -661,34 +686,8 @@ export function setMenuPreferences(p) {
   menuPreferences = p
 }
 export const displayKey = (id, fallback) => menuPreferences?.shortcut(id, fallback) ?? fallback
-export function popup(key, button, x, y, all = false) {
-  const el = $('#menu')
-  const items = menus[key] || submenus[key]
-  const shown = items.filter((t) => all || !t || !menuPreferences?.hidden.has(t[0]))
-  el.innerHTML = shown
-    .map((t) =>
-      t
-        ? `<button data-action="${t[0]}" class="keyMark-${menuPreferences?.colors[t[0]] || 'none'}">${t[1]}<kbd>${escape(displayKey(t[0], t[2]))}</kbd></button>`
-        : '<hr>',
-    )
-    .join('')
-    .replace(/(<hr>)+/g, '<hr>')
-    .replace(/^<hr>|<hr>$/g, '')
-  if (shown.length !== items.length) {
-    const reveal = document.createElement('button')
-    reveal.textContent = '显示所有菜单项'
-    reveal.className = 'showMenuItems'
-    reveal.onclick = (e) => {
-      e.stopPropagation()
-      popup(key, button, x, y, true)
-    }
-    el.append(reveal)
-  }
-  const rect = button?.getBoundingClientRect()
-  el.hidden = false
-  el.scrollTop = 0
-  el.style.left = Math.max(4, Math.min(x ?? rect.left, innerWidth - el.offsetWidth - 6)) + 'px'
-  el.style.top = Math.max(4, Math.min(y ?? rect.bottom + 3, innerHeight - el.offsetHeight - 6)) + 'px'
+export function popup(key, button, x, y) {
+  return openPopup(key, button, x, y)
 }
 // Native close events are queued. A fast shortcut or scripted workflow can
 // open the next form before the shared dialog's previous close is delivered.
@@ -703,17 +702,22 @@ export function onDialogClose(form, callback) {
 }
 export function showDialog(title, body, confirm, callback, setup) {
   const el = $('#modal')
-  el.innerHTML = `<form><div class="dialog-title">${title}<button type="button" aria-label="关闭" class="cancel">${icon('X')}</button></div>
- <div class="formbody">${body}</div><div id="formerror"></div><div class="actions">${confirm ? '<button type="button" class="cancel">取消</button>' : ''}<button class="primary" type="submit">${confirm || '关闭'}</button></div></form>`
+  el.setAttribute('aria-labelledby', 'modalTitle')
+  el.innerHTML = `<form><div class="dialog-title" id="modalTitle">${title}<button type="button" aria-label="关闭" class="cancel">${icon('X')}</button></div>
+ <div class="formbody">${body}</div><div id="formerror" role="alert"></div><div class="actions">${confirm ? '<button type="button" class="cancel">取消</button>' : ''}<button class="primary" type="submit">${confirm || '关闭'}</button></div></form>`
   el.querySelectorAll('.cancel').forEach((b) => (b.onclick = () => el.close()))
   const form = el.querySelector('form')
   form.onsubmit = async (e) => {
     e.preventDefault()
+    if (form.hasAttribute('aria-busy')) return
+    form.setAttribute('aria-busy', 'true')
     try {
       const ok = await callback?.(Object.fromEntries(new FormData(form)))
       if (ok !== false && form.isConnected && el.open) el.close()
     } catch (e) {
       if (form.isConnected && el.open) form.querySelector('#formerror').textContent = e.message
+    } finally {
+      form.removeAttribute('aria-busy')
     }
   }
   el.showModal()

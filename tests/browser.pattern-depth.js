@@ -8,7 +8,11 @@ async page=>{
   await q('#layerLocks').waitFor()
   await q('#files').setInputFiles('output/playwright/pattern-depth-input.psd')
   await page.waitForFunction(()=>document.title.includes('pattern-depth-input'))
-  const menu=async(section,action)=>{await click('[data-menu="'+section+'"]');await click('#menu [data-action="pattern:'+action+'"]')}
+  const menu=async(section,action)=>{
+    await click('[data-menu="'+section+'"]')
+    if(section==='图层')await click('#menu [data-action="menu:填充与形状"]')
+    await click('#menu [data-action="pattern:'+action+'"]')
+  }
   const assert=(b,m)=>{if(!b)throw Error(m)}
   const set=async(k,v)=>{const el=q('.patternPanel [data-for='+k+']');await el.fill(String(v));await el.blur()}
   const save=async (sel,name)=>{

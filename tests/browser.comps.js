@@ -43,6 +43,7 @@ async page=>{
  ok(await q('.compRow').count()===2,'remove')
  await save('comps-sheet.png','.compFoot [data-action="comp:sheet"]')
  await click('[data-menu="文件"]')
+ await click('#menu [data-action="menu:导出更多内容"]')
  await click('#menu [data-action="comp:archive"]')
  await q('#modal [name="maxSize"]').selectOption('1024')
  await save('comps.zip','#modal .primary')

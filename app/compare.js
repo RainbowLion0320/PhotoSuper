@@ -1,8 +1,9 @@
 import { compareDocument } from '../core/audit.js'
+import { previewState } from '../core/preview-source.js'
 import { options, escape } from './ui.js'
 import { icon } from './icons.js'
 
-export function proofPanel({ doc, name, tabs, download, source }) {
+export function proofPanel({ doc, name, tabs, download, source, useLayers }) {
   const choices = {}
   if (
     doc.original &&
@@ -18,16 +19,26 @@ export function proofPanel({ doc, name, tabs, download, source }) {
       choices['other' + i] = '对照文档 · ' + t.name
   })
   const box = document.createElement('dialog')
-  box.className = 'proofPanel'
-  box.innerHTML = `<div class="dialog-title">对照检查 <button data-close aria-label="关闭">${icon('X')}</button></div>
+  box.className = useLayers ? 'proofPanel rebuildPanel' : 'proofPanel'
+  const title = useLayers ? '按图层重建预览' : '对照检查'
+  box.setAttribute('aria-label', title)
+  box.innerHTML = `<div class="dialog-title">${title} <button data-close aria-label="关闭">${icon('X')}</button></div>
     <div class="formbody">
-    <div class="row"><select aria-label="对照来源" name="source">${options(choices, source ?? Object.keys(choices)[0])}</select>
-    <div class="channelTabs"><button data-mode="wipe" aria-pressed="true">滑动对照</button><button data-mode="delta">差异 ×4</button><button data-mode="zoom">原大</button></div></div>
+    <div class="row"><select ${useLayers ? 'hidden' : ''} aria-label="对照来源" name="source">${options(choices, source ?? Object.keys(choices)[0])}</select>
+    <div class="channelTabs">${useLayers
+        ? '<button data-mode="before">原预览</button><button data-mode="wipe">左右对比</button><button data-mode="after" aria-pressed="true">图层预览</button>'
+        : '<button data-mode="wipe" aria-pressed="true">滑动对照</button><button data-mode="delta">差异 ×4</button>'}
+      <button data-mode="zoom">${useLayers ? '实际大小' : '原大'}</button></div></div>
     <div class="proofScene checked"><div class="proofPair"><canvas></canvas><span></span></div></div>
     <div class="row proofLegend"><b></b><input type="range" aria-label="对照分界" min="0" max="1000" value="500"><b></b></div>
-    <div class="proofStats"></div>
-    <div class="note">统计黑底与白底上的可见差异，透明度单独检查。重绘结果受字体、色彩配置和效果实现影响。本机读回无法证明 Photoshop 可继续编辑。</div>
-    <div class="warn" hidden></div></div><div class="actions"><button data-export>导出差异 PNG</button><button data-close class="primary">完成</button></div>`
+    <div class="proofStats" role="status"></div>
+    <div class="note">${useLayers
+        ? '保留原有图层，可撤销本次操作。建议另存副本，保留原稿。'
+        : '统计黑底与白底上的可见差异，透明度单独检查。重绘结果受字体、色彩配置和效果实现影响。本机读回无法证明 Photoshop 可继续编辑。'}</div>
+    <div class="warn" hidden></div></div><div class="actions">
+    ${useLayers
+      ? '<button data-close>取消</button><button data-use-layers class="primary" disabled>使用图层预览</button>'
+      : '<button data-export>导出差异 PNG</button><button data-close class="primary">完成</button>'}</div>`
   const q = (sel) => box.querySelector(sel)
   document.body.append(box)
   box.querySelectorAll('[data-close]').forEach((button) => (button.onclick = () => box.close()))
@@ -38,6 +49,10 @@ export function proofPanel({ doc, name, tabs, download, source }) {
   let current = null,
     delta = false,
     actual = false
+  const action = q(useLayers ? '[data-use-layers]' : '[data-export]')
+  // Keep the split position independent of the two full-image views.
+  let view = useLayers ? 'after' : 'wipe'
+  if (useLayers) q('.proofLegend').hidden = true
   function draw() {
     if (!current) return
     const { a, b, difference } = current
@@ -50,10 +65,10 @@ export function proofPanel({ doc, name, tabs, download, source }) {
     }
     const ctx = canvas.getContext('2d')
     ctx.clearRect(0, 0, width, height)
-    const fraction = +pos.value / 1000
+    const fraction = view === 'after' ? 0 : view === 'before' ? 1 : +pos.value / 1000
     const tx = Math.round(fraction * width)
     const marker = q('.proofPair span')
-    marker.hidden = delta
+    marker.hidden = delta || fraction === 0 || fraction === 1
     marker.style.left = tx + 'px'
     ctx.imageSmoothingQuality = 'high'
     if (delta) ctx.drawImage(difference, 0, 0, width, height)
@@ -72,12 +87,26 @@ export function proofPanel({ doc, name, tabs, download, source }) {
       ctx.restore()
     }
     pos.disabled = delta
-    q('[data-mode=delta]').setAttribute('aria-pressed', String(delta))
-    q('[data-mode=wipe]').setAttribute('aria-pressed', String(!delta))
+    if (useLayers) {
+      for (const mode of ['before', 'wipe', 'after'])
+        q('[data-mode=' + mode + ']').setAttribute('aria-pressed', String(mode === view))
+      q('.proofLegend').hidden = view !== 'wipe'
+      pair.style.cursor = view === 'wipe' ? 'ew-resize' : 'default'
+      q('.proofStats').textContent = previewState(doc) === 'missing'
+        ? '文件缺少预览，可以用图层生成。'
+        : !current.metrics.changed ? '两个画面一致，无需重建。'
+          : view === 'wipe' ? '拖动分界线，检查文字和效果。'
+            : view === 'before' ? '这是原预览。选择「图层预览」查看重建效果。'
+              : '请核对文字和效果。选择「左右对比」可拖动分界线。'
+      q('[data-mode=zoom]').textContent = actual ? '适合窗口' : '实际大小'
+    } else {
+      q('[data-mode=delta]').setAttribute('aria-pressed', String(delta))
+      q('[data-mode=wipe]').setAttribute('aria-pressed', String(!delta))
+    }
     q('[data-mode=zoom]').setAttribute('aria-pressed', String(actual))
   }
   function separator(e) {
-    if (delta) return
+    if (delta || view !== 'wipe') return
     const rect = pair.getBoundingClientRect()
     pos.value = String(Math.round(((e.clientX - rect.left) * 1000) / rect.width))
     draw()
@@ -94,6 +123,7 @@ export function proofPanel({ doc, name, tabs, download, source }) {
     (el) =>
       (el.onclick = () => {
         if (el.dataset.mode === 'zoom') actual = !actual
+        else if (useLayers) view = el.dataset.mode
         else delta = el.dataset.mode === 'delta'
         draw()
       }),
@@ -103,18 +133,26 @@ export function proofPanel({ doc, name, tabs, download, source }) {
     current = null
     canvas.width = 1
     q('.proofPair span').hidden = true
-    q('[data-export]').disabled = true
+    action.disabled = true
     q('.warn').hidden = true
     q('.proofStats').textContent = '正在从图层重新计算…'
     requestAnimationFrame(() => {
       if (!box.open || q('select').value !== choice) return
       try {
         const other = choice.startsWith('other') ? tabs[+choice.slice(5)] : null
-        current = compareDocument(doc, { kind: other ? 'compare' : choice, other: other?.doc })
+        current = useLayers
+          ? compareDocument(doc, { kind: 'rebuild', difference: false })
+          : compareDocument(doc, { kind: other ? 'compare' : choice, other: other?.doc })
         const { metrics: m, structure, labels } = current
         const legend = box.querySelectorAll('.proofLegend b')
         legend[0].textContent = other ? name : labels[0]
         legend[1].textContent = other ? other.name : labels[1]
+        if (useLayers) {
+          const missing = previewState(doc) === 'missing'
+          action.disabled = !missing && !m.changed
+          draw()
+          return
+        }
         const fields = [
           ['完全一致', ((1 - m.changed / m.pixels) * 100).toFixed(3) + '%'],
           ['误差 > 2', m.affected.toLocaleString() + ' px'],
@@ -125,7 +163,7 @@ export function proofPanel({ doc, name, tabs, download, source }) {
         q('.proofStats').innerHTML = fields
           .map(([label, v]) => `<div>${label}<strong>${escape(v)}</strong></div>`)
           .join('')
-        q('[data-export]').disabled = false
+        action.disabled = false
         draw()
       } catch (e) {
         q('.proofStats').textContent = ''
@@ -135,7 +173,12 @@ export function proofPanel({ doc, name, tabs, download, source }) {
     })
   }
   q('select').onchange = run
-  q('[data-export]').onclick = () =>
+  if (useLayers) action.onclick = () => {
+    if (!current || action.disabled) return
+    box.close()
+    useLayers()
+  }
+  else action.onclick = () =>
     current?.difference.toBlob(async (blob) => {
       try {
         if (!blob) throw new Error('差异图导出失败')

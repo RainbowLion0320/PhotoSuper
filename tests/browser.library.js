@@ -52,6 +52,7 @@ async page=>{
  await take('library-edited.psd','header [data-action=save]')
  for(const [action,name,option] of [['eps','library-jpg.eps','encoding'],['pdf','library-jpg.pdf','compression']]){
   await q('[data-menu="文件"]').click()
+  await q('#menu [data-action="menu:更多存储格式"]').click()
   await q('#menu [data-action='+action+']').click()
   await q('#modal[open] [name='+option+']').selectOption('jpeg')
   await take(name,'#modal .primary')

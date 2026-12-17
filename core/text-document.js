@@ -394,7 +394,17 @@ function initialEngine() {
   }
   return { root, ...split(root) }
 }
-export function prepareTextSave(d, layers) {
+export const textLayoutNotice = '此稿含全局文字排版。改字后会更新排版记录，字体、字距和文字变形需要在 Photoshop 核对。'
+
+// Use exactly the same layer index decisions for saving and preflight.
+// A source with an unmodified global layout still shows its advisory in
+// the compatibility panel, but saving another kind of edit can proceed.
+export function textSaveWarnings(d, layers, warnings) {
+  if (!d.textDocument || d.conversion || !warnings.includes(textLayoutNotice)) return warnings
+  return textPlan(d, layers).changed ? warnings : warnings.filter((w) => w !== textLayoutNotice)
+}
+
+function textPlan(d, layers) {
   const typeLayers = layers.filter((l) => l.type === 'text' && l.text)
   if (d.txtCache && !d.textDocument) return {}
   const existing = d.textDocument
@@ -420,6 +430,10 @@ export function prepareTextSave(d, layers) {
     original.some((l) => l.fields.includes('text')) ||
     (existing && (original.length !== existing.objects.length ||
       typeLayers.length - original.length !== existing.localCount))
+  return { changed, existing, creating, original, sorted, index, cached }
+}
+export function prepareTextSave(d, layers) {
+  const { changed, existing, creating, original, sorted, index, cached } = textPlan(d, layers)
   if (!changed) return {}
   if (!existing && !creating) return { index }
   if (!sorted.length) return { index, block: null }

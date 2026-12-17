@@ -133,6 +133,7 @@ import {
   SquareRoundCorner,
   PenTool,
   ImagePlus,
+  SaveAll,
 } from 'lucide'
 const icons = {
   Move,
@@ -269,6 +270,7 @@ const icons = {
   SquareRoundCorner,
   PenTool,
   ImagePlus,
+  SaveAll,
 }
 export function icon(name, size = 16) {
   const nodes = icons[name]

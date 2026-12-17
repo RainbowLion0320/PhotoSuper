@@ -74,7 +74,7 @@ run(join(fx, 'csc.exe'), [
   '/nologo', '/platform:x64', '/target:exe', '/out:PhotoSuper.Smoke.exe',
   '/reference:PhotoSuper.exe,Microsoft.Web.WebView2.WinForms.dll,Microsoft.Web.WebView2.Core.dll',
   '/codepage:65001', resolve('windows/tests/Smoke.cs'), resolve('windows/tests/Board.cs'),
-  resolve('windows/tests/Vault.cs'),
+  resolve('windows/tests/Vault.cs'), resolve('windows/tests/Menus.cs'),
   resolve('windows/tests/Recent.cs'), resolve('windows/tests/Smart.cs'), resolve('windows/tests/Type.cs'),
   resolve('windows/tests/Launch.cs'), resolve('windows/tests/Colors.cs'),
 ])

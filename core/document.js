@@ -51,7 +51,7 @@ import {
   samplesFromGray,
 } from './channels.js'
 import { byteArrayToBase64 } from 'ag-psd'
-import { openTextDocument, prepareTextSave } from './text-document.js'
+import { openTextDocument, prepareTextSave, textLayoutNotice } from './text-document.js'
 import { pagePathPoints } from './type-path.js'
 import { readTextGamma } from './type-blend.js'
 import { legacyTypeLayer } from './type-record.js'
@@ -133,7 +133,8 @@ import { componentEdit, carryEdits } from './component-edit.js'
 import { refreshThumbnail } from './thumbnail.js'
 import { noteCompositeEdit } from './composite-edits.js'
 import { rememberInks, separatedMode, editedPlanes } from './process-pixels.js'
-import { renderPrecise } from './compositor.js'
+import { renderPrecise, renderRegion } from './compositor.js'
+import { previewState, rebuildIssue, suspectSolidPreview } from './preview-source.js'
 import { readPhotoshop as readPsd, writePhotoshop as writePsdUint8Array, colorData } from './psd-codec.js'
 import { adjustmentOrigin } from './adjustment-record.js'
 import { styleOrigin } from './style-record.js'
@@ -531,7 +532,7 @@ export function openDocument(input, fileOptions = {}) {
   if (doc.txtCache) {
     try {
       doc.textDocument = openTextDocument(bytes, scan, textLayers)
-      warn('此稿含全局文字排版。改字后会更新排版记录，字体、字距和文字变形需要在 Photoshop 核对。')
+      warn(textLayoutNotice)
     } catch (e) {
       for (const l of textLayers) l.textProtected = true
       warn('全局文字索引无法核实，已保护文字内容。' + e.message)
@@ -552,6 +553,7 @@ export function openDocument(input, fileOptions = {}) {
   loadTimeline(doc, psd.imageResources, scan, warn)
   loadFrames(doc, psd.imageResources?.animations, warn, scan)
   loadComps(doc, psd.imageResources?.layerComps, warn, scan)
+  if (suspectSolidPreview(doc, renderRegion)) doc.solidPreview = true
   return doc
 }
 
@@ -690,6 +692,7 @@ export function inspectDocument(d) {
     patterns: describePatterns(d),
     textGamma: d.textGamma,
     filterRepairs: d.filterRepairs,
+    previewState: previewState(d),
     lineOriginGaps: d.lineOriginGaps,
     polygonOriginGaps: d.polygonOriginGaps,
     selection: describeSelection(d.selection),
@@ -953,6 +956,7 @@ function encodeDocument(d) {
   const before =
     !psd.imageData.process &&
     d.composite &&
+    !d.rebuiltComposite &&
     !d.filterRepairs?.recompose &&
     d.versionInfo?.hasRealMergedData !== false &&
     (d.depth > 8 || d.mode === 'CMYK' || d.mode === 'Lab')
@@ -963,7 +967,7 @@ function encodeDocument(d) {
       ? d.original
       : preservePSD(d.original, fresh, plan, {
           before,
-          forceComposite: d.timeRendered || d.filterRepairs?.recompose,
+          forceComposite: d.rebuiltComposite || d.timeRendered || d.filterRepairs?.recompose,
           after: psd.imageData,
           textData: typePlan.block,
           geometry: d.pageTransformed
@@ -1493,6 +1497,14 @@ export function applyOperation(d, op, session) {
     op = { ...op }
     for (const [i, key] of ['x', 'y', 'width', 'height'].entries())
       if (op[key] != null) op[key] = pixelDistance(d, op[key], i % 2, op.unit)
+  }
+  if (op.op === 'rebuildComposite') {
+    const issue = rebuildIssue(d)
+    check(!issue, issue)
+    // The embedded canvas and all source layer records remain immutable.
+    // Force the writer to replace the merged planes even after metadata-only edits.
+    d.recompose = d.rebuiltComposite = d.dirty = d.layersChanged = true
+    return
   }
   if (op.op === 'checkpoint') return checkpoint(d, op, session, snapshot)
   if (op.op === 'targetLayer') {

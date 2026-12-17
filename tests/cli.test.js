@@ -40,6 +40,38 @@ function fixture(t) {
   return { dir, at, run }
 }
 
+test('CLI and MCP rebuild a placeholder PSD while leaving the source unchanged', async (t) => {
+  const { placeholder } = await import('./rebuild-preview.js')
+  const { dir, at, run } = fixture(t)
+  const input = 'stale.psd', ops = [{ op: 'rebuildComposite' }]
+  const bytes = Buffer.from(placeholder())
+  writeFileSync(at(input), bytes)
+  const inspect = run(['inspect', input])
+  assert.equal(inspect.previewState, 'solid')
+  const first = run(['apply', input, '--ops', JSON.stringify(ops), '-o', 'cli.psd'])
+  assert.notEqual(first.sha256, inspect.sha256)
+  const client = new Client({ name: 'preview-rebuild', version: '1' })
+  await client.connect(new StdioClientTransport({ command: process.execPath, args: [entry, 'mcp', '--root', dir] }))
+  try {
+    const call = (params) => client.callTool({ name: 'photosuper_apply', arguments: { input, ops, ...params } })
+    const bad = await call({ dryRun: true, ops: [{ ...ops[0], flatten: true }] })
+    assert.ok(bad.isError)
+    const result = await call({ dryRun: true })
+    assert.ok(!result.isError, result.content[0].text)
+    assert.equal(JSON.parse(result.content[0].text).sha256, first.sha256)
+    const p = decodePng(Buffer.from(result.content[1].data, 'base64'))
+    assert.deepEqual([...p.data.slice(0, 4)], [19, 43, 61, 255])
+    assert.equal(existsSync(at('mcp.psd')), false)
+    const written = await call({ output: 'mcp.psd' })
+    assert.ok(!written.isError, written.content[0].text)
+    assert.deepEqual(readFileSync(at('mcp.psd')), readFileSync(at('cli.psd')))
+    assert.deepEqual(readFileSync(at(input)), bytes)
+    assert.equal(run(['inspect', 'mcp.psd']).previewState, undefined)
+  } finally {
+    await client.close()
+  }
+})
+
 test('CLI and MCP inspect CSF settings, use an embedded space and keep temporary plates untagged', {
   skip: !existsSync(localCMYK),
 }, async (t) => {

@@ -185,7 +185,7 @@ export function selectionToolsUI(host) {
         s.x +
         ', ' +
         s.y +
-        ' · 点击进入选择并遮住'
+        ' · ' + status.textContent + ' px · 点击进入选择并遮住'
     } else $('#selStatus').hidden = true
   }
   function toolbar() {

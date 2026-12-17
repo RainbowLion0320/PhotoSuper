@@ -166,7 +166,7 @@ svg {
   grid-template-rows: 49px 41px minmax(0, 1fr);
   height: 100vh;
   height: 100dvh;
-  min-width: 700px;
+  grid-template-columns: minmax(0, 1fr);
 }
 header,
 #options,
@@ -237,6 +237,57 @@ nav button {
 #context {
   gap: 12px;
   padding-left: 9px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  white-space: nowrap;
+}
+#context > *,
+#currentTool {
+  flex-shrink: 0;
+}
+#options #context {
+  scrollbar-width: none;
+  mask-image: linear-gradient(to right, transparent, #000 var(--fade-start, 0px),
+    #000 calc(100% - var(--fade-end, 0px)), transparent);
+}
+#options:has(.stripArrow[data-step='-1']:enabled:not([hidden])) #context { --fade-start: 14px; }
+#options:has(.stripArrow[data-step='1']:enabled:not([hidden])) #context { --fade-end: 14px; }
+#editor .stripArrow {
+  padding: 0;
+  min-width: 19px;
+  height: 26px;
+  min-height: 0;
+  color: var(--mint);
+  flex: none;
+}
+#editor .stripArrow:disabled {
+  color: #73787d;
+}
+#editor #tabs {
+  max-width: none;
+  overflow-y: hidden;
+}
+#editor #tabs .tab:only-child {
+  min-width: 0;
+  max-width: 100%;
+  flex-shrink: 1;
+}
+#editor #tabs.singleTab {
+  scroll-snap-type: x mandatory;
+}
+#editor #tabs.singleTab .tab {
+  flex: 0 0 100%;
+  max-width: none;
+  min-width: 0;
+  scroll-snap-align: start;
+}
+#editor #tabs.singleTab .tab span {
+  flex: 1;
+}
+@media (max-width: 800px) {
+  #tabs .tab { min-width: 106px; max-width: min(190px, 100%); padding-inline: 9px 5px; gap: 4px; }
+  #tabs .tab small { display: none; }
 }
 #context input:not([type='checkbox']) {
   width: 62px;
@@ -515,6 +566,14 @@ footer button {
 #coords {
   margin-left: 16px;
 }
+#previewAction {
+  flex: none;
+  color: var(--mint);
+  background: #183a35;
+}
+#previewAction:hover {
+  background: #265248;
+}
 #status svg {
   color: var(--mint);
 }
@@ -585,7 +644,7 @@ footer button {
 }
 #sv {
   flex: 1;
-  min-height: 66px;
+  min-height: 30px;
   border-radius: 6px;
   background:
     linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, transparent), var(--hue);
@@ -619,6 +678,15 @@ footer button {
   font-size: 12px;
   color: var(--sub);
 }
+#hexrow {
+  gap: 6px;
+  white-space: nowrap;
+}
+#hexrow #rgb {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+#hexrow [data-action='tool-pipette'] { padding-inline: 4px; }
 #hexrow .chip {
   width: 26px;
   height: 26px;
@@ -626,7 +694,8 @@ footer button {
   border: 1px solid #ffffff26;
 }
 #hexrow input {
-  width: 88px;
+  width: 78px;
+  flex: none;
   height: 26px;
   font:
     12px ui-monospace,
@@ -653,6 +722,8 @@ footer button {
   width: 100%;
 }
 #stack {
+  overflow-y: auto;
+  scrollbar-width: thin;
   min-height: 0;
   display: flex;
   flex: 1;
@@ -709,6 +780,7 @@ footer button {
   margin: 8px 14px;
 }
 #rows {
+  min-height: 38px;
   flex: 1;
   overflow: auto;
   scrollbar-width: thin;
@@ -814,28 +886,150 @@ footer button {
 #layerActions button:disabled {
   opacity: 0.35;
 }
+#editor > header nav [aria-expanded='true'],
+#editor :is(#workspaceName, #arrange, #wsExtras, #panelTabs button)[aria-haspopup=menu][aria-expanded='true'] {
+  background: #3c4145;
+  color: #fff;
+}
+#editor > header nav [aria-expanded='true'] {
+  box-shadow: inset 0 -2px var(--mint);
+}
 #menu {
   position: fixed;
-  z-index: 5;
-  background: #2f3034;
-  border: 1px solid #4d4e51;
-  box-shadow: 0 9px 36px #0008;
-  padding: 5px;
-  border-radius: 9px;
-  min-width: 220px;
-  max-height: 96vh;
-  overflow: auto;
+  z-index: 55;
+  width: max-content;
+  max-width: calc(100vw - 12px);
+  justify-self: start;
 }
-#menu button,
-#menu hr {
+.menuPane {
+  width: max-content;
+  min-width: min(208px, calc(100vw - 12px));
+  max-width: min(360px, calc(100vw - 12px));
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #62676b transparent;
+  background: #2d2f32;
+  border: 1px solid #505257;
+  box-shadow: 0 8px 26px #0006, 0 2px 5px #0004;
+  padding: 4px;
+  border-radius: 8px;
+}
+.menuPane::-webkit-scrollbar {
+  width: 7px;
+}
+.menuPane::-webkit-scrollbar-thumb {
+  background: #62676b;
+  border-radius: 5px;
+}
+.menuChild {
+  position: fixed;
+}
+.menuCovered {
+  visibility: hidden;
+}
+.menuPane.menuScroll {
+  background-image: linear-gradient(#858a90, #858a90);
+  background-size: 3px var(--scroll-size);
+  background-position: right 1px top var(--scroll-offset);
+  background-repeat: no-repeat;
+}
+.menuPane .menuBack {
+  color: var(--mint);
+  border-bottom: 1px solid #ffffff21;
+  margin-bottom: 3px;
+  position: sticky;
+  top: -4px;
+  background: #2d2f32;
+}
+.menuPane hr {
+  background: #ffffff1c;
+  width: auto;
+  margin: 4px 8px;
+}
+.menuPane button {
   width: 100%;
-}
-#menu button {
-  justify-content: space-between;
-  gap: 22px;
-  min-height: 30px;
-  padding: 0 11px;
+  display: flex;
+  justify-content: flex-start;
+  gap: 20px;
+  min-height: 27px;
+  padding: 2px 10px;
   font-size: 13px;
+  letter-spacing: .1px;
+  border-radius: 4px;
+  transition: none;
+  color: #edeef0;
+  cursor: default;
+}
+.menuLabel {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
+  margin-right: auto;
+}
+.menuPane kbd {
+  flex: none;
+  color: #adb5bf;
+  font-size: 11.5px;
+  letter-spacing: .15px;
+}
+.menuPane button[aria-haspopup]::after {
+  content: '';
+  width: 5px;
+  height: 5px;
+  border-top: 1.5px solid #bcc3ca;
+  border-right: 1.5px solid #bcc3ca;
+  transform: rotate(45deg);
+  flex: none;
+  margin: 0 3px;
+}
+.menuPane button[aria-expanded='true'] {
+  background: #404549;
+}
+.menuPane .menuCurrent,
+.menuPane button:focus-visible {
+  background: #37584f;
+  color: #effff9;
+  outline: none;
+}
+.menuPane button:disabled,
+.menuPane button:disabled kbd {
+  color: #8c8e93;
+  background: none;
+}
+.menuPane:has([role=menuitemcheckbox]) button {
+  position: relative;
+  padding-left: 24px;
+}
+.menuPane button[role=menuitemcheckbox][aria-checked=true]::before {
+  content: '';
+  position: absolute;
+  left: 8px;
+  width: 8px;
+  height: 4px;
+  border-left: 1.6px solid var(--mint);
+  border-bottom: 1.6px solid var(--mint);
+  transform: translateY(-1px) rotate(-45deg);
+}
+.menuPane .menuCurrent kbd {
+  color: #d3eee4;
+}
+.menuPane [role=menuitemradio] {
+  gap: 10px;
+}
+.menuPane .labelDot {
+  margin: 0;
+}
+@media (max-height: 760px) {
+  .menuPane button {
+    min-height: 25px;
+  }
+}
+@media (pointer: coarse) {
+  .menuPane button {
+    min-height: 36px;
+  }
 }
 #toast {
   position: fixed;
@@ -870,7 +1064,51 @@ dialog::backdrop {
 #modal {
   width: 424px;
   max-width: 95vw;
-  max-height: 94vh;
+  max-height: 94dvh;
+}
+/* Only the contents scroll. Keep confirmation, errors and closing controls
+   reachable at small window heights and high display scaling. */
+#modal > form, .proofPanel[open] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  max-height: calc(94dvh - 2px);
+}
+.proofPanel[open] {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+#modal > form > .formbody, .proofPanel > .formbody {
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scroll-padding-block: 10px;
+}
+#modal > form > .formbody > *, .proofPanel > .formbody > * {
+  flex-shrink: 0;
+}
+#formerror:not(:empty) {
+  max-height: 18dvh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+@media (max-height: 640px) {
+  #modal > form > :is(.dialog-title, .actions),
+  .proofPanel > :is(.dialog-title, .actions),
+  .liveEditor > :is(.dialog-title, .actions) {
+    padding-block: 7px;
+  }
+  #modal > form > .formbody, .proofPanel > .formbody {
+    padding-block: 12px;
+    gap: 9px;
+  }
+}
+@media (max-width: 480px) {
+  #modal > form > :is(.dialog-title, .formbody, .actions),
+  .proofPanel > :is(.dialog-title, .formbody, .actions) {
+    padding-inline: 12px;
+  }
+  #modal > form > .actions { flex-wrap: wrap; gap: 6px; }
+  #modal > form > .actions button { padding-inline: 11px; }
 }
 .dialog-title,
 .actions {
@@ -909,6 +1147,58 @@ dialog::backdrop {
 .formbody .row {
   justify-content: space-between;
 }
+#modal:has(.newDocHead) { width: 532px; }
+.newDocHead {
+  display: grid;
+  grid-template-columns: 148px minmax(0, 1fr);
+  gap: 20px;
+}
+.newDocFields, .newDocDetails {
+  display: grid;
+  gap: 11px 22px;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+}
+.newDocSize {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 5px;
+  align-items: end;
+}
+.newDocSize button { height: 32px; color: var(--mint); }
+.newDocSize button:disabled { opacity: .45; }
+.newDocFields > .field { grid-template-columns: 44px minmax(0, 1fr); }
+.newDocSize .field { grid-template-columns: minmax(0, 1fr); gap: 3px; }
+.newDocDetails {
+  border-top: 1px solid var(--rim);
+  padding-top: 14px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.newDocDetails .field { grid-template-columns: 71px minmax(0, 1fr); gap: 7px; }
+.newDocDetails .pageFlag { height: 32px; }
+.paperPreview {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  justify-items: center;
+  border: 1px solid #414348;
+  border-radius: 7px;
+  background: #1b1d20;
+  padding: 8px 4px;
+  gap: 6px;
+  color: #c4c8cf;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.paperPreview div { display: grid; place-items: center; }
+.paperPreview i { box-shadow: 0 2px 9px #0006, 0 0 0 1px #ffffff20; }
+.paperPreview .checked { background-size: 10px 10px; }
+@media (max-width: 520px) {
+  .newDocHead { grid-template-columns: minmax(0, 1fr); }
+  .paperPreview { display: none; }
+  .newDocDetails { gap: 9px 12px; }
+  .newDocDetails .field { grid-template-columns: minmax(0, 1fr); gap: 3px; }
+  .newDocDetails .pageFlag { align-self: end; }
+}
 .formbody .row b {
   color: white;
 }
@@ -942,7 +1232,7 @@ dialog::backdrop {
     gap: 1px;
     padding: 5px 0;
   }
-  #tools button {
+  #tools > button {
     height: 30px;
   }
   #tools hr {
@@ -967,7 +1257,7 @@ dialog::backdrop {
     height: 140px;
     gap: 7px;
   }
-  #tools button {
+  #tools > button {
     height: 26px;
     min-height: 25px;
   }
@@ -1036,9 +1326,26 @@ dialog::backdrop {
   margin: 0;
   position: fixed;
   inset: 68px 12px auto auto;
-  width: min(320px, 32vw);
+  width: min(320px, calc(100vw - 24px));
   max-height: calc(100dvh - 90px);
   overflow: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 60px 65px;
+  scrollbar-width: thin;
+}
+.liveEditor > .dialog-title, .liveEditor > .actions {
+  position: sticky;
+  background: var(--ui);
+  z-index: 3;
+}
+.liveEditor > .dialog-title { top: 0; }
+.liveEditor > .actions { bottom: 0; }
+@media (max-height: 640px) {
+  .liveEditor {
+    inset: 12px 12px auto auto;
+    max-height: calc(100dvh - 24px);
+    scroll-padding-block: 44px 49px;
+  }
 }
 .liveEditor::backdrop {
   background: transparent;
@@ -1377,7 +1684,7 @@ dialog::backdrop {
   width: min(960px, 95vw);
 }
 .proofScene {
-  height: clamp(155px, 48vh, 650px);
+  height: clamp(155px, min(48dvh, calc(94dvh - 292px)), 650px);
   display: flex;
   overflow: auto;
   border-radius: 5px;
@@ -1437,6 +1744,33 @@ dialog::backdrop {
 }
 .proofPanel .channelTabs button {
   min-width: 75px;
+}
+.rebuildPanel .channelTabs {
+  width: 100%;
+  flex-wrap: wrap;
+}
+.rebuildPanel [data-mode=zoom] {
+  flex: 0 0 auto;
+  margin-left: 10px;
+}
+.rebuildPanel .proofScene {
+  height: clamp(144px, calc(100dvh - 298px), 54vh);
+  flex: none;
+}
+.rebuildPanel .proofStats {
+  font-size: 13px;
+  color: var(--fg);
+}
+@media (max-width: 440px) {
+  .proofPanel .channelTabs { width: 100%; gap: 4px; }
+  .proofPanel .channelTabs button {
+    flex: 1;
+    min-width: 0;
+    padding-inline: 3px;
+    font-size: 12px;
+    margin: 0;
+  }
+  .proofPanel .proofScene { height: clamp(128px, calc(100dvh - 315px), 43dvh); }
 }
 
 #panelTabs {
@@ -2155,7 +2489,7 @@ dialog::backdrop {
   #tools {
     gap: 2px;
   }
-  #tools button {
+  #tools > button {
     height: 3.7vh;
     min-height: 26px;
   }
@@ -6987,14 +7321,6 @@ dialog.actionReview {
 }
 #modal:has([data-protection]) .actions {
   flex-wrap: wrap;
-}
-#modal:has(.guardLayout) form {
-  display: flex;
-  flex-direction: column;
-  max-height: calc(94vh - 2px);
-}
-#modal:has(.guardLayout) .formbody {
-  overflow: auto;
 }
 @media (max-width: 700px), (max-height: 600px) {
   .guardLayout .proofImage {

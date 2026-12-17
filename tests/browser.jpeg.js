@@ -34,6 +34,7 @@ async page=>{
  await open('jpeg-cmyk.jpg')
  await get('header [data-action=save]','jpeg-cmyk.psd')
  await q('[data-menu="文件"]').click()
+ await q('#menu [data-action="menu:更多存储格式"]').click()
  await q('#menu [data-action="tiff"]').click()
  await f('compression').selectOption('jpeg')
  ok(await f('layout').isDisabled() && await f('layout').inputValue()==='chunky','TIFF sample order')

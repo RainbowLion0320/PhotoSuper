@@ -62,6 +62,7 @@ async page=>{
  await click('.lookupPanel .actions [data-dismiss]')
  await save('web.psd',()=>key('Control+s'))
  await click('[data-menu=文件]')
+ await click('#menu [data-action="menu:导出更多内容"]')
  await click('#menu [data-action=lutExport]')
  await q('.lutExport [name=quality]').selectOption('16')
  await q('.lutExport [name=fmt-icc]').check()

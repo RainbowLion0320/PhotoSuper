@@ -339,6 +339,7 @@ export const operations = z
         ...position,
       }),
       op('metadata', metadataFields),
+      op('rebuildComposite', {}),
       op('checkpoint', {
         action: z.enum(['mark', 'restore', 'remove']),
         name: z.string().trim().min(1).max(255),

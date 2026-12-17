@@ -9,6 +9,7 @@ async page=>{
  const assert=(ok,msg)=>{if(!ok)throw Error(msg+' '+errors.join(' '))}
  const menu=async cmd=>{
   await click('[data-menu="文件"]')
+  if (['eps','tiff','tiffBook','pdf','pdfBook'].includes(cmd)) await click('#menu [data-action="menu:更多存储格式"]')
   await click('#menu [data-action="'+cmd+'"]')
   await q('#modal[open]').waitFor()
  }

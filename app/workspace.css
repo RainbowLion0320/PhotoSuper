@@ -4,7 +4,9 @@
   gap: 6px;
   padding-inline: 9px;
   max-width: 154px;
+  min-width: 0;
 }
+#workspaceName svg { flex: none; }
 #workspaceName span {
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -12,6 +14,18 @@
 }
 #workspaceName.adjusted svg:first-child {
   color: var(--mint);
+}
+/* Regional editing adds a second save command. Keep its label and its
+   pending-region count visible ahead of lower priority captions. */
+@media (max-width: 1580px) {
+  header:has(#saveLarge:not([hidden])) #quick :is(span, kbd) { display: none; }
+}
+@media (max-width: 1420px) {
+  header:has(#saveLarge:not([hidden])) :is(.consolebtn, [data-action='open']) span { display: none; }
+}
+@media (min-width: 961px) and (max-width: 1240px) {
+  header:has(#saveLarge:not([hidden])) #brand b,
+  header:has(#saveLarge:not([hidden])) [data-action='save'] span { display: none; }
 }
 @media (max-width: 1340px) {
   #workspaceName > span,
@@ -27,9 +41,6 @@
   #workspaceName {
     display: none;
   }
-}
-#menu {
-  z-index: 55;
 }
 #desk[data-panel-side] {
   --railSlot: var(--rail);
@@ -472,4 +483,141 @@
   header [data-action='export'] b {
     display: none;
   }
+}
+
+/* Fit short desktop windows without writing the compact layout to disk. */
+#desk[data-short='true'][data-columns='2'] {
+  --rail: 72px;
+}
+#desk[data-short='true'] #tools {
+  padding: 4px 3px;
+  gap: 1px 0;
+}
+#desk[data-short='true'] #tools > button {
+  width: 31px;
+  height: clamp(20px, calc((var(--tool-room) - 66px) / 11), 31px);
+  min-height: 20px;
+  padding: 0;
+}
+#desk[data-short='true'] #tools hr { display: none; }
+#desk[data-short='true'] #quickMode { grid-column: auto; }
+#desk[data-short='true'] #colors { margin-top: 0; height: 44px; }
+#desk[data-short='true'] #panel .sectionTabs { height: 30px; }
+#desk[data-short='true'] #panel #upper:not(.collapsed) {
+  padding: 7px 12px 6px;
+  gap: 6px;
+}
+#desk[data-short='true'] #panel #hue { height: 10px; }
+#desk[data-short='true'] #layerOpts { padding: 5px 9px 3px; }
+#desk[data-short='true'] #layerFill { padding: 0 9px 4px; }
+#desk[data-short='true'] #layerLocks { padding: 1px 8px; }
+#desk[data-short='true'] :is(#opacity, #fillOpacity, #layerOpts select) { height: 24px; }
+#desk[data-short='true'] #layerActions { padding-block: 1px; }
+#desk[data-short='true'] #layerActions button { min-height: 27px; }
+#desk[data-short='true'] #find { margin: 3px 9px; }
+@media (max-width: 619px) {
+  #desk[data-columns='1'] #tools { gap: 0; }
+  #desk[data-columns='2'] { --rail: 64px; }
+  #desk[data-columns='2'] #tools > button { width: 28px; padding: 0; }
+}
+
+/* Preserve a useful canvas on narrow desktops and at high display zoom. */
+#editor > header nav [aria-expanded='true']:focus {
+  outline: none;
+}
+#editor > header nav button:focus-visible {
+  outline: 1px solid var(--mint);
+  outline-offset: -2px;
+}
+#wsCompact {
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+#editor #center > footer {
+  min-width: 0;
+  white-space: nowrap;
+  container: editorStatus / inline-size;
+}
+@container editorStatus (max-width: 450px) {
+  footer #coords, footer #dimensions span { display: none; }
+  footer:has(#previewAction:not([hidden]), #selStatus:not([hidden]), #lightMeter:not([hidden])) #dimensions {
+    display: none;
+  }
+  footer #status { font-size: 0; gap: 0; }
+}
+@container editorStatus (max-width: 340px) {
+  footer .divider { display: none; }
+  footer:has(#previewAction:not([hidden]), #lightMeter:not([hidden])) #selStatus {
+    font-size: 0;
+    gap: 0;
+    flex: none;
+  }
+  footer #selStatus:before { flex: none; }
+}
+@container editorStatus (max-width: 275px) {
+  footer:has(#lightMeter:not([hidden])) #previewAction { font-size: 0; gap: 0; }
+}
+#dimensions, #iccSpace, #coords, #selStatus {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+@media (max-width: 700px) {
+  #editor > header nav button { padding-inline: 4px; }
+  #editor > header .divider { display: none; }
+  #editor #currentTool { gap: 4px; margin-right: 0; }
+  #editor #center > footer { padding-inline: 3px; }
+  #editor #center > footer button { padding-inline: 4px; }
+}
+@media (max-width: 619px) {
+  #editor { grid-template-rows: 74px 39px minmax(0, 1fr); }
+  #editor.wsHideTools { grid-template-rows: 74px minmax(0, 1fr); }
+  #editor > header {
+    display: flex;
+    flex-wrap: wrap;
+    padding: 3px 6px 2px;
+    gap: 0 2px;
+  }
+  #editor > header nav {
+    order: 10;
+    width: 100%;
+    justify-content: space-between;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  #editor > header nav button {
+    padding-inline: 4px;
+    height: 30px;
+    font-size: 12px;
+  }
+  #editor > header > button { min-width: 31px; }
+  #editor > header #brand b { display: inline; font-size: 14px; }
+  #editor > header #brand { gap: 6px; }
+  #editor > header [data-action='export'] b { display: inline; }
+  #desk[data-drawer='true'] { --dockSlot: 40px; }
+  #desk[data-drawer='true'] #panel {
+    width: min(268px, calc(100vw - 52px));
+    justify-self: end;
+    z-index: 10;
+    box-shadow: -8px 0 21px #0006;
+  }
+  #desk[data-drawer='true'][data-panel-side='left'] #panel {
+    justify-self: start;
+    box-shadow: 8px 0 21px #0006;
+  }
+  #wsFold { width: 20px; }
+  #editor #currentTool { font-size: 0; gap: 0; }
+  #options > button { padding-inline: 5px; }
+  #options .divider { margin-inline: 3px; }
+  #editor #center > footer .divider { display: none; }
+}
+@media (max-width: 415px) {
+  #editor > header nav button { padding-inline: 2px; }
+  #editor > header [data-action='export'] b { display: none; }
+  #editor > header #brand b { display: none; }
+  #editor #center > footer button { padding-inline: 3px; }
+  #editor #center > footer #zoom { min-width: 40px; }
+  #editor #recover { margin-inline: 2px; }
+  #editor #recover:not(.recoverable, .warned) span,
+  #editor #dimensions span { display: none; }
 }

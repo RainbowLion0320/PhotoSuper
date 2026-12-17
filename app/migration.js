@@ -58,7 +58,10 @@ export function migrationPanel({ doc, psb, name, profile, picture, download, run
           ${report.warnings.length ? '<details><summary>文档提示（' + report.warnings.length + '）</summary>' +
             report.warnings.map((s) => '<p>' + escape(s) + '</p>').join('') + '</details>' : ''}
         </div>
-        <div class="mgRun"><button data-test>${icon('ShieldCheck')} 试保存并重开</button>
+        <div class="mgRun">
+          ${['solid','missing'].includes(report.previewState)
+            ? panelButton('rebuildComposite', '按图层重建预览…', 'Layers') : ''}
+          <button data-test>${icon('ShieldCheck')} 试保存并重开</button>
           <div data-result role="status">仅在内存中运行，检查图层记录与可见像素。不会写入磁盘。</div>
         </div>
       </aside>

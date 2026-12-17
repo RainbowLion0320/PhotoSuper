@@ -1,0 +1,91 @@
+async page => {
+  // Start scripts/dev.js and run tests/rebuild-preview.js output/playwright/rebuild first.
+  const root = 'output/playwright/rebuild/'
+  const q = (s) => page.locator(s)
+  const click = (s) => q(s).click()
+  const check = (test, message) => { if (!test) throw Error(message) }
+  const errors = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  page.setDefaultTimeout(6500)
+  await page.setViewportSize({ width: 1270, height: 800 })
+  await page.goto('http://127.0.0.1:4317/')
+  await q('.layer.active').first().waitFor()
+  const open = async (path) => {
+    await q('#files').setInputFiles(root + path)
+    await q('.tab.active').filter({ hasText: path.split('/').at(-1) }).waitFor()
+  }
+  const dirty = async () => (await q('.tab.active').innerText()).includes('•')
+  const hint = '#previewAction[data-action=rebuildComposite]'
+  const box = q('.proofPanel[open]')
+  const apply = box.locator('[data-use-layers]:enabled')
+  const menu = async action => {
+    await click('[data-menu="文件"]')
+    await click('#menu [data-action="' + action + '"]')
+  }
+  const show = async () => {
+    await apply.waitFor()
+    check(await box.locator('[data-mode=after]').getAttribute('aria-pressed') === 'true', 'Restored preview first')
+    check(!await box.locator('[data-mode=delta]').count(), 'Extra difference controls')
+  }
+  await open('original/solid.psd')
+  await page.setViewportSize({ width: 350, height: 500 })
+  await page.keyboard.press('Control+a')
+  await q('#selStatus').waitFor()
+  check(await q('#center > footer').evaluate(el => el.scrollWidth <= el.clientWidth + 1), 'Preview action squeezed out')
+  await click(hint)
+  await show()
+  check(await box.locator('.channelTabs').evaluate(el => {
+    const buttons = [...el.querySelectorAll('button')]
+    return buttons.length === 4 && buttons.every(b => b.offsetTop === buttons[0].offsetTop && b.scrollWidth <= b.clientWidth + 1)
+  }), 'Narrow preview modes clipped')
+  await box.locator('.actions [data-close]').click()
+  await page.keyboard.press('Control+d')
+  await page.setViewportSize({ width: 1270, height: 800 })
+  await click(hint)
+  await show()
+  await box.screenshot({ path: root + 'preview.png' })
+  await box.locator('[data-mode=before]').click()
+  check(await box.locator('[data-mode=before]').getAttribute('aria-pressed') === 'true', 'Cannot review original')
+  check(!await box.locator('input').isVisible(), 'Separator visible on original')
+  await box.locator('[data-mode=wipe]').click()
+  await box.locator('input').fill('420')
+  await box.screenshot({ path: root + 'compare.png' })
+  await box.locator('.actions [data-close]').click()
+  check(!await dirty(), 'Cancelling changed document')
+  await menu('migration')
+  await click('.migration [data-do=rebuildComposite]')
+  await show()
+  await apply.click()
+  await box.waitFor({ state: 'hidden' })
+  check(await dirty() && !await q(hint).count(), 'Did not apply')
+  await page.keyboard.press('Control+z')
+  await q(hint).waitFor()
+  check(!await dirty(), 'Undo failed')
+  await page.keyboard.press('Control+Shift+z')
+  await q(hint).waitFor({ state: 'hidden' })
+  check(await dirty(), 'Redo failed')
+  const quickSave = q('#previewAction[data-action=saveCopy]')
+  const download = page.waitForEvent('download')
+  await quickSave.click()
+  const copy = await download
+  check(copy.suggestedFilename() === 'solid - 副本.psd', 'Did not suggest a separate copy')
+  await copy.saveAs(root + 'browser.psd')
+  await quickSave.waitFor({ state: 'hidden' })
+  check(!await dirty(), 'Quick save left a dirty tab')
+  await open('browser.psd')
+  check(!await q(hint).count(), 'Repaired output was flagged')
+  await menu('rebuildComposite')
+  await box.locator('.proofStats').filter({ hasText: '无需重建' }).waitFor()
+  check(await box.locator('[data-use-layers]').isDisabled(), 'Redundant rebuild')
+  await page.keyboard.press('Escape')
+  await open('original/mixed.psd')
+  check(!await q(hint).count(), 'False positive on a non-constant preview')
+  await page.setViewportSize({ width: 990, height: 625 })
+  await menu('rebuildComposite')
+  await show()
+  await box.screenshot({ path: root + 'manual.png' })
+  await apply.click()
+  check(await dirty(), 'Manual action did not apply')
+  check(!errors.length, errors.join(', '))
+  return 'Solid placeholder, compare, cancel, migration, undo, redo, save, reopen and manual rebuild passed'
+}

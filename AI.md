@@ -13,7 +13,8 @@ cd PhotoSuper
 npm ci --ignore-scripts --no-audit --no-fund
 ```
 
-3. 在仓库根目录用自带的合成稿检查读取、保存和重开。下面的预演只在内存中运行。
+3. 如果没有 Git 或克隆中断，下载同一仓库的 [main 源码包](https://api.github.com/repos/RainbowLion0320/PhotoSuper/tarball/main)，完整解压到新目录，在含 `package.json` 的目录执行上面的依赖安装命令。遇到连接中断可重试，勿关闭证书检查。
+4. 在仓库根目录用自带的合成稿检查读取、保存和重开。下面的预演只在内存中运行。
 
 ```sh
 node cli/index.js inspect validation/photoshop/cases/type.psd

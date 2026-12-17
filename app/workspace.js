@@ -90,12 +90,12 @@ export function workspaces(host) {
     submenus.工作区 = [
       ...Object.entries(names()).map(([key, n]) => [
         'workspace:use:' + key,
-        (key === shelf.active ? '✓　' : '　　') + escape(n),
+        (key === shelf.active ? '✓　' : '　　') + n,
       ]),
       null,
       ['workspace:manage', '工作区设置…'],
       ['workspace:new', '新建工作区…'],
-      ['workspace:reset', '复位「' + escape(title) + '」'],
+      ['workspace:reset', '复位「' + title + '」'],
       ['workspace:delete', '管理自定工作区…'],
       ['workspace:tools', '编辑工具栏…'],
       null,
@@ -137,7 +137,6 @@ export function workspaces(host) {
     const state = s()
     const desk = $('#desk')
     desk.dataset.density = state.density
-    desk.dataset.columns = String(state.columns)
     desk.dataset.mat = state.backdrop
     dock.draw()
     toolOrder()
@@ -341,11 +340,7 @@ export function workspaces(host) {
       const text = lib.write(name(), capture())
       return host.download('PhotoSuper.workspace.json', new TextEncoder().encode(text), 'application/json')
     }
-    if (op === 'fold') {
-      s().folded = !s().folded
-      dock.sizes()
-      store()
-    }
+    if (op === 'fold') return dock.toggleFold()
   }
   function boot() {
     if (restored) install(s(), false)

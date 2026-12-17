@@ -12,6 +12,10 @@ const groups = {
       '选定目标图层',
       'Return the ID of a uniquely named layer or a neighbor at execution time. Use the step result in subsequent operations.',
     ],
+    rebuildComposite: [
+      '按图层重建预览',
+      'Rebuild the merged preview from current layers without flattening them. For a solid or missing preview, compare with render --recompose first and save a copy.',
+    ],
     checkpoint: [
       '批次历史快照',
       'Mark, restore or remove a named snapshot during a single batch. The snapshot expires with the batch.',

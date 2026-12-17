@@ -96,22 +96,44 @@ export function workspaceDock(read, changed) {
   hint.hidden = true
   document.body.append(hint)
 
+  // A narrow window uses a temporary icon rail. Do not overwrite the
+  // desktop layout or a user's saved preference when it shrinks.
+  const narrow = () => innerWidth < 620
+  let drawer = false
+  function toggleFold() {
+    if (narrow()) drawer = !drawer
+    else read().folded = !read().folded
+    sizes()
+    if (!narrow()) changed()
+  }
   function sizes() {
     const s = read()
+    if (!narrow()) drawer = false
+    const folded = narrow() ? !drawer : s.folded
     const max = Math.max(252, innerWidth - 370)
     if (s.width) desk.style.setProperty('--panel', Math.min(max, s.width) + 'px')
     else desk.style.removeProperty('--panel')
     const single = [s.top, s.bottom].filter((g) => g.mode === 'dock').length
     const available = desk.clientHeight
-    desk.style.setProperty(
-      '--wsUpper',
-      s.upperHeight ? Math.min(s.upperHeight, Math.max(100, available - 258)) + 'px' : '',
-    )
+    // A short window should never lose the last tools or the layer list.
+    // Keep these temporary sizes separate from the saved workspace.
+    const short = available < 450
+    desk.dataset.short = String(short)
+    // Include the separators, quick mask and both colour swatches. The
+    // narrow layout already removes the gaps between individual tools.
+    const minSingle = narrow() ? 562 : 590
+    desk.dataset.columns = String(available < minSingle ? 2 : s.columns)
+    desk.style.setProperty('--tool-room', available + 'px')
+    const upper = s.upperHeight || (short ? 120 : 0)
+    const limit = Math.max(96, available - (short ? 242 : 258))
+    desk.style.setProperty('--wsUpper', upper ? Math.min(upper, limit) + 'px' : '')
     desk.dataset.stacked = String(single)
-    desk.dataset.folded = String(s.folded && !!single)
-    edge.hidden = fold.hidden = !single || s.folded
-    gap.hidden = single !== 2 || $('#upper').classList.contains('collapsed') || s.folded
-    compact.hidden = !s.folded || !single
+    desk.dataset.folded = String(folded && !!single)
+    desk.dataset.drawer = String(drawer && !!single)
+    fold.hidden = !single || folded
+    edge.hidden = fold.hidden || narrow()
+    gap.hidden = single !== 2 || $('#upper').classList.contains('collapsed') || folded
+    compact.hidden = !folded || !single
     for (const [k, el] of Object.entries(groups)) {
       const v = s[k]
       if (v.mode === floatMode) {
@@ -155,7 +177,10 @@ export function workspaceDock(read, changed) {
   function show(k) {
     const s = read()
     if (s[k].mode === 'hide') s[k].mode = 'dock'
-    if (s[k].mode === 'dock') s.folded = false
+    if (s[k].mode === 'dock') {
+      if (narrow()) drawer = true
+      else s.folded = false
+    }
     for (const [key, el] of Object.entries(groups)) el.classList.toggle('wsFront', key === k)
     sizes()
   }
@@ -351,5 +376,6 @@ export function workspaceDock(read, changed) {
     changed()
   })
   window.addEventListener('resize', sizes)
-  return { draw, sizes, choose, show }
+  new ResizeObserver(sizes).observe(desk)
+  return { draw, sizes, choose, show, toggleFold }
 }

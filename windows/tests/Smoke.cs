@@ -904,6 +904,7 @@ namespace PhotoSuper
                 }
                 if (saveSession)
                 {
+                    await Menus();
                     await PinTemplate();
                     await SessionDraft();
                     status = 0;

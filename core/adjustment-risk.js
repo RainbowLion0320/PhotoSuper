@@ -4,6 +4,7 @@
 import { adjustmentNames } from './adjustment-edit.js'
 import { mapInkPlan } from './map-ink.js'
 import { legacySampling } from './pattern-origin.js'
+import { previewState } from './preview-source.js'
 
 const gray = new Set([
   'vibrance',
@@ -101,8 +102,11 @@ export function compatibilityFor(doc) {
     return layers?.some((l) => legacySampling(doc, l) || hasPreview(l.children))
   }
   const preview = doc.patterns?.length && hasPreview(doc.layers)
-  if (!photoshop.length && !inks?.components && !preview) return doc.compatibility
+  const solid = previewState(doc) === 'solid'
+  if (!photoshop.length && !inks?.components && !preview && !solid) return doc.compatibility
   const warnings = [...doc.compatibility.warnings]
+  if (solid)
+    warnings.unshift('文件预览是纯色，图层里有不同的画面。可用「文件 → 按图层重建预览」对比后恢复。')
   if (preview)
     warnings.unshift('图案预览采用与原稿吻合的旧版取样。交给新版 Photoshop 前，请用「旧版图案缩放」对照并另存副本。')
   if (inks?.components)

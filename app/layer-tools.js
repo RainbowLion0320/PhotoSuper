@@ -2,7 +2,7 @@ import { locate, flatten } from '../core/document.js'
 import { check } from '../core/surface.js'
 import { lockNames, layerLocks, labelNames, enabledLink } from '../core/layer-options.js'
 import { topRows } from '../core/layer-stack.js'
-import { showDialog, choose, btn, escape, popup, $ } from './ui.js'
+import { showDialog, choose, btn, escape, $ } from './ui.js'
 import { blendingPanel } from './blending.js'
 import { labelColors } from './layer-menu.js'
 import { icon } from './icons.js'
@@ -102,11 +102,12 @@ export function showLocks(tab) {
     chip.style.color =
       labelColors[ls[0]?.layerColor] === 'transparent' ? '' : labelColors[ls[0]?.layerColor] || ''
 }
-export function labelMenu(tab, button, x, y) {
-  popup('图层标记', button, x, y)
+export function decorateLabels(tab, pane) {
   const current = locate(tab.doc, tab.id).l.layerColor || 'none'
-  for (const b of $('#menu').querySelectorAll('button')) {
+  for (const b of pane.querySelectorAll('[data-action^="layers:label:"]')) {
     const key = b.dataset.action.split(':')[2]
+    b.setAttribute('role', 'menuitemradio')
+    b.setAttribute('aria-checked', String(current === key))
     b.innerHTML = `<span class="labelDot" style="background-color:${labelColors[key]}"></span>${labelNames[key]}<span class="grow"></span>${key === current ? icon('Check', 14) : ''}`
   }
 }

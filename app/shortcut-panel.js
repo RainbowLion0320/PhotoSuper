@@ -50,7 +50,7 @@ export function keyboardPreferences({ mac, download, active, run, refresh }) {
   }
   function display() {
     state = model.resolved(current)
-    setMenuPreferences({ shortcut, hidden: new Set(current.hidden), colors: current.colors })
+    setMenuPreferences({ shortcut, hidden: new Set(current.hidden), colors: current.colors, f10: state.index.has('F10') })
     const k = shortcut('palette')
     $('#quick kbd').textContent = k
     $('#quick').title = '查找命令与图层 ' + k

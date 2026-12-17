@@ -96,6 +96,7 @@ export const exampleSteps = {
       remove: ['gps'],
     },
   ],
+  rebuildComposite: [red, { op: 'rebuildComposite' }],
   checkpoint: [
     red,
     { op: 'checkpoint', action: 'mark', name: 'First' },

@@ -6,10 +6,12 @@ import {
   layerCommand,
   layerBadges,
   dropTarget,
-  labelMenu,
+  decorateLabels,
 } from './layer-tools.js'
 import { lookupPanel } from './lut-panel.js'
 import { compatibilityFor, canSaveAppearance } from '../core/adjustment-risk.js'
+import { previewState, rebuildIssue } from '../core/preview-source.js'
+import { textSaveWarnings } from '../core/text-document.js'
 import { exportLookup } from './lut-export.js'
 import { lightPath, openLightFile, lightExport } from './light-panel.js'
 import { lightOptions, lightScreen } from './light-view.js'
@@ -124,6 +126,7 @@ import { filterEditor } from './adjust.js'
 import { inlineText } from './inline-text.js'
 import { textContains } from './type-frame.js'
 import { icon } from './icons.js'
+import { newDocumentDialog } from './new-document.js'
 import {
   $,
   escape,
@@ -150,7 +153,29 @@ import { workspaces } from './workspace.js'
 import { viewDeck } from './view-deck.js'
 import { fitView, zoomView } from './view-layout.js'
 
-mount()
+mount((key, pane) => {
+  if (!tab) return
+  if (key === '图层标记') return decorateLabels(tab, pane)
+  const disabled = {
+    undo: tab.index === 0,
+    redo: tab.index === tab.states.length - 1,
+    deselect: !tab.selection,
+    'sel:reselect': !tab.doc.previousSelection,
+  }
+  const checked = {
+    rulers: !$('#workspace').classList.contains('norulers'),
+    grid: $('#grid').style.display === 'block',
+    'sel:quickMask': !!tab.quickMask,
+  }
+  for (const b of pane.querySelectorAll('button[data-action]')) {
+    const id = b.dataset.action
+    if (Object.hasOwn(disabled, id)) b.disabled = disabled[id]
+    if (Object.hasOwn(checked, id)) {
+      b.setAttribute('role', 'menuitemcheckbox')
+      b.setAttribute('aria-checked', String(checked[id]))
+    }
+  }
+})
 const mac = window.photoSuperMac
 const desktop = mac || window.photoSuperWindows
 const recent = recentStore(desktop)
@@ -398,7 +423,9 @@ function newTab(doc, name, selected, step = '打开文档', unsaved = false) {
   if (doc.original) documentFonts(doc).catch(() => {})
   center(t)
   activate(t)
-  if (compatibilityFor(doc).warnings.length)
+  if (previewState(doc) === 'solid')
+    toast('当前预览是纯色。点右下角「查看图层画面」对比。')
+  else if (compatibilityFor(doc).warnings.length)
     toast(doc.compatibility.editable ? '含高级 PSD 数据，点右下角查看兼容性' : '只读预览，点右下角查看详情')
   return t
 }
@@ -527,8 +554,25 @@ function closeWindow() {
 }
 function headers() {
   document.title = tab.name + ' — PhotoSuper'
-  $('#saveLarge').hidden = !tab.large
-  $('#saveLarge span').textContent = tab.large?.pending ? '存回大稿 · '+(tab.large.stages.length+1)+' 处' : '存回大稿'
+  const largeSave = $('#saveLarge')
+  largeSave.hidden = !tab.large
+  if (tab.large) {
+    const count = tab.large.pending ? ' · ' + (tab.large.stages.length + 1) + ' 处' : ''
+    largeSave.querySelector('span').textContent = '存回大稿' + count
+    largeSave.title = '存回原尺寸大文档副本' + count
+    largeSave.setAttribute('aria-label', largeSave.title)
+  }
+  const action = $('#previewAction')
+  const state = previewState(tab.doc)
+  const copy = state === 'rebuilt' && changed(tab)
+  action.hidden = !copy && state !== 'solid' && state !== 'missing'
+  if (action.hidden) delete action.dataset.action
+  else {
+    action.dataset.action = copy ? 'saveCopy' : 'rebuildComposite'
+    action.innerHTML = copy
+      ? icon('Save', 14) + '另存副本'
+      : icon('Layers', 14) + (state === 'missing' ? '生成文件预览' : '查看图层画面')
+  }
   const button = $('header [data-action=save]')
   const project = projects.get(tab)
   button.querySelector('span').textContent = tab.nested
@@ -677,13 +721,13 @@ function apply(ops, step, keep, prepared) {
   refresh()
 }
 function go(i) {
+  const state = tab.states[i]
+  if (!state) return
   boards.cancel()
   cuts.cancel()
   selections.cancel()
   tab.filterMaskId = null
   tab.maskId = null
-  const state = tab.states[i]
-  if (!state) return
   if (tab.doc.mode !== state.doc.mode) tab.channel = ''
   const resized = state.doc.width !== tab.doc.width || state.doc.height !== tab.doc.height
   Object.assign(tab, {
@@ -751,7 +795,11 @@ function refresh() {
   if (upper === 'comps') comps.panel($('#upper'))
   timeline.refresh()
   const { width, height, mode, depth, compatibility } = tab.doc
-  $('#dimensions').textContent = width + ' × ' + height + ' px   ·   ' + mode + ' / ' + depth + ' 位'
+  const details = document.createElement('span')
+  details.textContent = '   ·   ' + mode + ' / ' + depth + ' 位'
+  const dimensionsLabel = $('#dimensions')
+  dimensionsLabel.replaceChildren(width + ' × ' + height + ' px', details)
+  dimensionsLabel.title = dimensionsLabel.textContent
   const meter = $('#lightMeter')
   meter.hidden = depth !== 32
   if (!meter.hidden)
@@ -766,9 +814,9 @@ function refresh() {
     tab.proofError || [profileTitle(tab.doc), proofTag(tab), '自定校样条件…'].filter(Boolean).join('　')
   const status = $('#status')
   const alert = compatibilityFor(tab.doc).warnings.length > 0
-  status.innerHTML =
-    icon(alert ? 'TriangleAlert' : 'ShieldCheck', 14) +
-    (compatibility.editable ? (alert ? '兼容性提示' : 'PSD 兼容性') : '只读预览')
+  const label = compatibility.editable ? (alert ? '兼容性提示' : 'PSD 兼容性') : '只读预览'
+  status.title = label
+  status.innerHTML = icon(alert ? 'TriangleAlert' : 'ShieldCheck', 14) + label
   status.classList.toggle('attention', alert)
 }
 function paint(d = tab.doc) {
@@ -939,7 +987,10 @@ function context() {
       line +
       '<b>正在编辑蒙版</b><span class="hint">前景色绘制 · 橡皮擦隐藏</span>' +
       btn('stopMask', null, '返回图层', '返回图层')
-  $('#context').innerHTML = html
+  const bar = $('#context')
+  if (bar.dataset.tool !== tool) bar.scrollLeft = 0
+  bar.dataset.tool = tool
+  bar.innerHTML = html
   analysis.bind()
   selections.bind()
   bindToolGroups(tool)
@@ -1284,14 +1335,16 @@ function report(d) {
  ${compatibilityFor(d).warnings.map((s) => '<div class="warn">' + escape(s) + '</div>').join('')}
  <div class="note">${items.some((l) => l.text) ? '文字可能因字体替换或引擎差异而重排。' : ''}颜色预览按 RGB 显示。请保留原稿，在 Photoshop 中检查编辑性与外观。</div>`
 }
-const saveWarnings = (doc) => JSON.stringify(compatibilityFor(doc).warnings)
+const saveWarnings = (doc, info = compatibilityFor(doc)) =>
+  JSON.stringify(textSaveWarnings(doc, flatten(doc.layers), info.warnings))
 function preflightSave(t, asCopy = false) {
   // Ctrl+S on contents updates an embedded source in memory. The parent
   // carries the flattened preview for Photoshop, not a live adjustment.
   if (t.nested && !asCopy) return save(t, false)
   const d = t.doc, info = compatibilityFor(d)
-  if ((!info.photoshop && !info.photoshopInks && !(d.dirty || d.conversion)) || !info.warnings.length ||
-      (!asCopy && projects.get(t)?.warnings === JSON.stringify(info.warnings))) return save(t, asCopy)
+  const warnings = saveWarnings(d, info)
+  if ((!info.photoshop && !info.photoshopInks && !(d.dirty || d.conversion)) || warnings === '[]' ||
+      (!asCopy && projects.get(t)?.warnings === warnings)) return save(t, asCopy)
   const offer = info.photoshop && canSaveAppearance(d)
   return showDialog('检查 PSD 副本', report(d), offer ? '保存分层稿' : '继续保存', () => save(t, asCopy), (form) => {
     const choices = []
@@ -1474,81 +1527,33 @@ function exportImage() {
     },
   )
 }
-const sizeFields = (w, h) =>
-  field('宽度 px', 'w', w, 'number', 'min="1" max="16384"') +
-  field('高度 px', 'h', h, 'number', 'min="1" max="16384"')
 function newDocument() {
-  const clip = clipboard.current()
-  const clipPreset = clip ? { clipboard: '剪贴板 · ' + clip.box.width + ' × ' + clip.box.height } : {}
-  showDialog(
-    '新建文档',
-    field('名称', 'name', '未命名-' + (docCounter + 1), 'text', 'autofocus maxlength="120"') +
-      choose(
-        '预设',
-        'preset',
-        { ...clipPreset, wide: '高清横屏', square: '方形', phone: '手机竖屏', print: 'A4 · 2480 × 3508' },
-        clip ? 'clipboard' : 'wide',
-      ) +
-      sizeFields(clip?.box.width || 1920, clip?.box.height || 1080) +
-      choose('背景', 'bg', { '#ffffff': '白色', transparent: '透明', '#000000': '黑色' }, '#ffffff') +
-      choose(
-        '颜色模式',
-        'mode',
-        { RGB: 'RGB 颜色', Grayscale: '灰度', CMYK: 'CMYK 颜色', Lab: 'Lab 颜色' },
-        'RGB',
-      ) +
-      choose('位深', 'depth', { 8: '8 位 / 通道', 16: '16 位 / 通道', 32: '32 位 / 通道' }, '8') +
-      field('分辨率 PPI', 'resolution', 72, 'number', 'min="1" max="32000"') +
-      choose('文件格式', 'format', { PSD: 'PSD', PSB: 'PSB' }, 'PSD') +
-      '<label class="pageFlag"><input type="checkbox" name="board">画板</label>',
-    '创建',
-    (v) => {
-      const doc = createDocument(+v.w, +v.h, v.board || v.bg === 'transparent' ? null : v.bg, {
-        mode: v.mode,
-        depth: +v.depth,
-        resolution: +v.resolution,
-        psb: v.format === 'PSB',
+  newDocumentDialog('未命名-' + (docCounter + 1), clipboard.current(), (v) => {
+    const doc = createDocument(+v.w, +v.h, v.board || v.bg === 'transparent' ? null : v.bg, {
+      mode: v.mode,
+      depth: +v.depth,
+      resolution: +v.resolution,
+      psb: v.format === 'PSB',
+    })
+    const child = doc.layers[0].id
+    if (v.board)
+      applyOperation(doc, {
+        op: 'artboard',
+        action: 'fromLayers',
+        ids: [child],
+        x: 0,
+        y: 0,
+        width: doc.width,
+        height: doc.height,
+        background: v.bg === '#ffffff' ? 'white' : v.bg === '#000000' ? 'black' : 'transparent',
       })
-      const child = doc.layers[0].id
-      if (v.board)
-        applyOperation(doc, {
-          op: 'artboard',
-          action: 'fromLayers',
-          ids: [child],
-          x: 0,
-          y: 0,
-          width: doc.width,
-          height: doc.height,
-          background: v.bg === '#ffffff' ? 'white' : v.bg === '#000000' ? 'black' : 'transparent',
-        })
-      docCounter++
-      newTab(doc, v.name.replace(/\.ps[bd]$/i, '') + (doc.psb ? '.psb' : '.psd'), child, '新建文档')
-      if (v.board) {
-        tab.closed.clear()
-        layers()
-      }
-    },
-    (f) => {
-      f.elements.mode.onchange = () => {
-        const noHDR = ['CMYK', 'Lab'].includes(f.elements.mode.value)
-        const depth = f.elements.depth
-        depth.querySelector('[value="32"]').disabled = noHDR
-        if (noHDR && depth.value === '32') depth.value = '16'
-      }
-      f.elements.preset.onchange = (e) => {
-        const [w, h] = {
-          clipboard: [clip?.box.width, clip?.box.height],
-          wide: [1920, 1080],
-          square: [1080, 1080],
-          phone: [1080, 1920],
-          print: [2480, 3508],
-        }[e.target.value]
-        f.elements.w.value = w
-        f.elements.h.value = h
-        f.elements.resolution.value = e.target.value === 'print' ? 300 : 72
-      }
-    },
-  )
+    docCounter++
+    newTab(doc, v.name.replace(/\.ps[bd]$/i, '') + (doc.psb ? '.psb' : '.psd'), child, '新建文档')
+    if (v.board) {
+      tab.closed.clear()
+      layers()
+    }
+  })
 }
 function applyText(o, label) {
   apply(o, label)
@@ -1810,21 +1815,8 @@ function cmd(key) {
     )
   }
   if (key.startsWith('layers:')) return layerCommand(key, { tab, apply, select, paint, refresh })
-  if (key === 'menu:图层标记') {
-    const el = $('#menu')
-    return el.hidden && $('#layerLocks')
-      ? labelMenu(tab, $('#layerLocks [data-action="menu:图层标记"]'))
-      : labelMenu(tab, null, parseFloat(el.style.left) || innerWidth - 260, parseFloat(el.style.top) || 100)
-  }
-  if (key.startsWith('menu:')) {
-    const at = $('#menu').style
-    return popup(
-      key.slice(5),
-      null,
-      parseFloat(at.left) || Math.max(8, innerWidth * 0.45),
-      parseFloat(at.top) || 72,
-    )
-  }
+  if (key.startsWith('menu:')) return popup(key.slice(5), null, innerWidth * 0.45, 72)
+
   if (key.startsWith('arrange:')) return deck.command(key.slice(8))
   if (key === 'histogram') return histograms.toggle()
   if (key.startsWith('autoTone:')) {
@@ -2106,6 +2098,20 @@ function cmd(key) {
     case 'shortcuts':
     case 'editMenus':
       return keySettings.open(key === 'editMenus')
+    case 'rebuildComposite': {
+      const issue = rebuildIssue(d)
+      check(!issue, issue)
+      if (!d.original || d.rebuiltComposite || (d.recompose === true && previewState(d) !== 'missing'))
+        return toast('当前画面已按图层显示。')
+      return proofPanel({
+        doc: d, name: tab.name, tabs, download,
+        useLayers: () => safe(() => {
+          check(tab.doc === d, '文档已变化，请重新对比。')
+          apply({ op: 'rebuildComposite' }, '按图层重建预览', tab.selected)
+          toast('预览已更新。请另存副本以保留原稿。')
+        }),
+      })
+    }
     case 'proof':
       return proofPanel({ doc: d, name: tab.name, tabs, download })
     case 'compatibility':
@@ -2119,7 +2125,7 @@ function cmd(key) {
             return fontMapPanel({ doc: d, paint, apply, selection: tab.selected, download, focus: entry.name })
           if (action === 'replaceFont')
             return typeSearch({ doc: d, paint, apply, font: true, findFont: entry.name })
-          if (!['smart-saveCopy', 'proof', 'linkBatch', 'linkPackage'].includes(action)) reveal(layerId)
+          if (!['smart-saveCopy', 'proof', 'rebuildComposite', 'linkBatch', 'linkPackage'].includes(action)) reveal(layerId)
           if (action !== 'jump') return cmd(action)
         }),
       })
@@ -2132,7 +2138,7 @@ function cmd(key) {
       })
     case 'about':
       return showDialog(
-        'PhotoSuper　0.1.1',
+        'PhotoSuper　0.1.2',
         '<strong>开源分层图像编辑器 · 技术预览版</strong><div>文件在本机处理。支持 AI 指令、命令行和本地 MCP。请用副本验证 Photoshop 工作流。</div><div class="note">MIT · ag-psd · Lucide · Canvas 2D</div><details><summary>许可与开源组件</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:300px;overflow:auto;user-select:text;font-size:11px">' +
           escape($('#licenses').textContent) +
           '</pre></details>',
@@ -2389,7 +2395,6 @@ viewport.ondblclick = (e) =>
 document.addEventListener('click', (e) => {
   const b = e.target.closest('button'),
     ds = b?.dataset
-  if (!e.target.closest('#menu') || ds?.action) $('#menu').hidden = true
   if (!tab || document.querySelector('dialog[open]')) return
   safe(() => {
     if (selections.shortcut(e)) return
@@ -2401,6 +2406,7 @@ document.addEventListener('click', (e) => {
       select(+ds.action.split(':')[2])
       return cmd('layers:toggleLink')
     }
+    if (ds?.action?.startsWith('menu:')) return popup(ds.action.slice(5), b)
     if (ds?.action) return cmd(ds.action)
     if (ds?.menu) return popup(ds.menu, b)
     if (ds?.upper) return showUpper(ds.upper)
@@ -2458,7 +2464,7 @@ $('#stack').oncontextmenu = (e) => {
   if (row) {
     e.preventDefault()
     if (!tab.selected.includes(+row.dataset.id)) select(+row.dataset.id)
-    if (e.target.closest('.eye')) return labelMenu(tab, null, e.clientX, e.clientY)
+    if (e.target.closest('.eye')) return popup('图层标记', null, e.clientX, e.clientY)
     popup(active().placedLayer ? '智能对象' : '图层', null, e.clientX, e.clientY)
   }
 }
@@ -2671,7 +2677,6 @@ document.addEventListener('keydown', (e) => {
                       ? 'newLayer'
                       : shortcuts[key]
   else if (key === 'escape') {
-    $('#menu').hidden = true
     if (drag) {
       guides.stop()
       if (viewport.hasPointerCapture(drag.pid)) viewport.releasePointerCapture(drag.pid)

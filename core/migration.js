@@ -1,4 +1,5 @@
 import { fontRanges } from './type-search.js'
+import { previewState } from './preview-source.js'
 import { typeOverset } from './type-layout.js'
 import { fontFamily } from './text-style.js'
 import { assetFormat } from './smart.js'
@@ -146,6 +147,7 @@ export function migrationReport(doc, matches = new Map()) {
     format: sourceFormat(doc), width: doc.width, height: doc.height, depth: doc.depth, mode: doc.mode,
     profile: doc.profile?.name || null, editable,
     merged: !!doc.composite && doc.versionInfo?.hasRealMergedData !== false && !doc.missingLayers,
+    previewState: previewState(doc),
     originalBytes: !!doc.original && !doc.dirty && !doc.conversion && !doc.pdf && !doc.tiff && !doc.eps,
     handoff16: doc.depth === 16 && !doc.fixedChannels,
     warnings: [...compatibilityFor(doc).warnings], stats, layers, fonts: [...fonts.values()], assets: [...assets.values()],

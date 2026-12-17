@@ -19,6 +19,7 @@ async page=>{
  }
  const output=async()=>{
   await click('[data-menu=文件]')
+  await click('#menu [data-action="menu:更多存储格式"]')
   await click('#menu [data-action=lightWrite]')
   await ready()
  }

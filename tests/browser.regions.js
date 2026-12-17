@@ -59,6 +59,17 @@ async page=>{
  await set('x',160)
  await open()
  assert((await q('#saveLarge').innerText()).includes('2 处'),'two-region label')
+ for (const width of [1450,1421,1366,1280,1241,1121,1024,961,880,620,390]){
+  await page.setViewportSize({width,height:650})
+  const clipped=await page.evaluate(()=>[...document.querySelectorAll('header button')].filter(b=>{
+   if(!b.clientWidth)return false
+   const r=b.getBoundingClientRect()
+   return r.right>innerWidth||r.left<0||!b.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))
+  }).map(b=>b.dataset.action||b.dataset.menu))
+  assert(!clipped.length,'regional editor header at '+width+' '+clipped.join('/'))
+  assert((await q('#saveLarge').getAttribute('aria-label')).includes('2 处'),'missing full save label')
+ }
+ await page.setViewportSize({width:1450,height:905})
  await click('.tab.active [data-action^="close-"]')
  await q('#modal .primary').filter({hasText:'存回大稿'}).waitFor()
  await page.keyboard.press('Escape')

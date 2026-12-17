@@ -4,8 +4,8 @@ import { icon } from './icons.js'
 export function floating(title, body, apply, revert) {
   const box = document.createElement('dialog')
   box.className = 'liveEditor'
-  box.innerHTML = `<div class="dialog-title">${title}<button data-dismiss>${icon('X')}</button></div>
-    <div class="formbody">${body}<div class="warn" hidden></div></div>
+  box.innerHTML = `<div class="dialog-title">${title}<button data-dismiss aria-label="关闭">${icon('X')}</button></div>
+    <div class="formbody">${body}<div class="warn" role="alert" hidden></div></div>
     <div class="actions"><button data-dismiss>取消</button><button data-commit class="primary">确定</button></div>`
   document.body.append(box)
   const q = (sel) => box.querySelector(sel)
@@ -17,11 +17,30 @@ export function floating(title, body, apply, revert) {
     } catch (e) {
       q('.warn').hidden = false
       q('.warn').textContent = e.message
+      q('.warn').scrollIntoView({ block: 'nearest' })
     }
   }
+  // A dragged editor may grow or become stranded beyond the new right
+  // edge when Windows is snapped to a smaller monitor.
+  function place(left, top) {
+    const x = Math.max(0, Math.min(innerWidth - box.offsetWidth, left))
+    const y = Math.max(0, Math.min(innerHeight - box.offsetHeight, top))
+    box.style.inset = y + 'px auto auto ' + x + 'px'
+  }
+  function constrain() {
+    if (!box.open || !box.style.inset) return
+    const rect = box.getBoundingClientRect()
+    if (rect.left < 0 || rect.top < 0 || rect.right > innerWidth || rect.bottom > innerHeight)
+      place(rect.left, rect.top)
+  }
+  const observer = new ResizeObserver(constrain)
+  observer.observe(box)
+  window.addEventListener('resize', constrain)
   box.addEventListener(
     'close',
     () => {
+      window.removeEventListener('resize', constrain)
+      observer.disconnect()
       box.remove()
       revert()
     },
@@ -38,9 +57,7 @@ export function floating(title, body, apply, revert) {
   }
   bar.onpointermove = (e) => {
     if (!offset || !bar.hasPointerCapture(e.pointerId)) return
-    const x = Math.max(0, Math.min(innerWidth - box.offsetWidth, e.clientX - offset[0]))
-    const y = Math.max(0, Math.min(innerHeight - box.offsetHeight, e.clientY - offset[1]))
-    box.style.inset = y + 'px auto auto ' + x + 'px'
+    place(e.clientX - offset[0], e.clientY - offset[1])
   }
   bar.onlostpointercapture = () => {
     offset = null

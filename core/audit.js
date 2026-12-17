@@ -8,7 +8,7 @@ import { sameProfile } from './color-profile.js'
 import { describeSlices } from './slices.js'
 import { describeBoard, describeBoards } from './artboards.js'
 import { describeTimeline, describeClip } from './timeline.js'
-import { openDocument, renderDocument, saveDocument, surface } from './document.js'
+import { applyOperation, openDocument, renderDocument, saveDocument, snapshot, surface } from './document.js'
 import { layerLocks, advancedKeys } from './layer-options.js'
 import { verifyPatterns } from './pattern-tool.js'
 import { verifyAssets } from './linked-data.js'
@@ -284,6 +284,11 @@ export function verifyReopened(doc, reopened) {
 }
 
 export function auditCanvases(doc, kind = 'layers', other = null) {
+  if (kind === 'rebuild') {
+    const next = snapshot(doc)
+    applyOperation(next, { op: 'rebuildComposite' })
+    return { a: renderDocument(doc), b: renderDocument(next), labels: ['当前预览', '按图层重绘'] }
+  }
   if (kind === 'compare') {
     check(other, '请指定第二份文档')
     return {
