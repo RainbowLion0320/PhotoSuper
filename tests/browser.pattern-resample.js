@@ -13,7 +13,9 @@ async page=>{
  await b.locator('.patternResult').waitFor()
  await b.screenshot({path:'output/playwright/legacy-pattern.png'})
  const assert=(ok,msg)=>{if(!ok)throw Error(msg)}
+ assert(await b.locator('[data-hint]').isVisible(),'missing detected preview')
  const rows=b.locator('tbody tr')
+ assert((await rows.first().innerText()).includes('常规取样'),'modern reference')
  assert((await rows.first().innerText()).includes('32.23') && (await rows.last().innerText()).includes('0.0000'),'original proof')
  const pat=page.waitForEvent('download')
  await click('.legacyPatternPanel [data-original]')
@@ -34,7 +36,7 @@ async page=>{
  }
  await keys('Control+z')
  await open()
- assert((await b.innerText()).includes('81%'),'undo')
+ assert((await b.innerText()).includes('81%') && await b.locator('[data-hint]').isVisible(),'undo')
  await keys('Escape')
  await b.waitFor({state:'hidden'})
  await keys('Control+Shift+z')

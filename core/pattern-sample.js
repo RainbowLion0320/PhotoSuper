@@ -73,7 +73,7 @@ export function reducedPattern(pattern, steps) {
   for (let i = 0; i < steps; i++) level = half(level)
   return level
 }
-function mip(pattern, scale) {
+function mip(pattern, scale, legacy) {
   let levels = mipmaps.get(pattern)
   if (!levels) {
     const data = extendedColors(pattern)
@@ -82,17 +82,20 @@ function mip(pattern, scale) {
   }
   for (let i = 0; ; i++, scale *= 2) {
     const src = levels[i]
-    if (scale > 0.5 || i === 3 || (src.w === 1 && src.h === 1)) return src
+    // Older unrotated paints shrink the source until the final pass
+    // enlarges it. Use the same levels as an explicit smooth conversion.
+    const done = legacy ? scale >= 1 || i === 7 : scale > 0.5 || i === 3
+    if (done || (src.w === 1 && src.h === 1)) return src
     levels[i + 1] ??= half(src)
   }
 }
-export function tiledPattern(pattern, scale, angle, ox, oy, depth = 16) {
+export function tiledPattern(pattern, scale, angle, ox, oy, depth = 16, legacy = false) {
   scale = Math.max(1, Math.round(scale * 100)) / 100
   // Whole turns still activate the rotated (resize then shear) sampler.
   const degree = angle
   // Reduce first. Odd dimensions can retain a whole extra repeat in a
   // level, which changes the origin of the subsequent rotation.
-  const level = mip(pattern, scale)
+  const level = mip(pattern, scale, legacy && !degree)
   const { data, w, h, step, max } = level
   // Native placement snaps the combined layer origin and phase only for
   // direct tile copies and the rotation pass. Resampled unrotated tiles
@@ -142,8 +145,8 @@ export function tiledPattern(pattern, scale, angle, ox, oy, depth = 16) {
 // Fill descriptors and brush callbacks provide display values. Photoshop
 // interprets a pattern in a float document in linear light. Convert to the
 // caller's convention once, leaving coverage independent of the color curve.
-export function documentPattern(doc, pattern, scale, angle, ox, oy) {
-  const sample = tiledPattern(pattern, scale, angle, ox, oy, doc.depth)
+export function documentPattern(doc, pattern, scale, angle, ox, oy, legacy = false) {
+  const sample = tiledPattern(pattern, scale, angle, ox, oy, doc.depth, legacy)
   if (doc.depth === 32)
     return (x, y, out, i = 0) => {
       sample(x, y, out, i)

@@ -4,7 +4,7 @@ import { processCodec, separatedMode } from './process-pixels.js'
 import { renderProfile } from './color-profile.js'
 import { mapSpace } from './map-space.js'
 import { shapeDevice, shapeSample } from './shape-color.js'
-import { patternOrigin } from './pattern-origin.js'
+import { patternOrigin, legacySampling } from './pattern-origin.js'
 import { clamp01, noise } from './blend.js'
 import {
   rgb,
@@ -264,7 +264,7 @@ export function colorPixels(c, b, alpha = 1, doc) {
   }
   return a
 }
-export function patternPixels(fill, b, bounds, doc, effect = false) {
+export function patternPixels(fill, b, bounds, doc, effect = false, legacy = false) {
   const pattern = doc.patterns?.find((p) => p.id === (fill.pattern || fill).id)
   if (!pattern) return null
   const { w, h } = pattern.bounds
@@ -276,7 +276,7 @@ export function patternPixels(fill, b, bounds, doc, effect = false) {
   const sample =
     effect && doc.depth === 32
       ? tiledPattern(pattern, scale, fill.angle || 0, ox, oy, doc.depth)
-      : documentPattern(doc, pattern, scale, fill.angle || 0, ox, oy)
+      : documentPattern(doc, pattern, scale, fill.angle || 0, ox, oy, legacy)
   for (let y = 0, i = 0; y < b.h; y++)
     for (let x = 0; x < b.w; x++, i += 4) {
       sample(x + b.x, y + b.y, a, i)
@@ -312,7 +312,7 @@ export function fillPixels(fill, l, b, doc, effect = false) {
     return colorPixels(fill.color, b, 1, effect ? null : doc)
   if (fill.type === 'pattern' || fill.pattern) {
     const origin = effect ? l.referencePoint || bounds : patternOrigin(l, fill)
-    return patternPixels(fill, b, origin, doc, effect)
+    return patternPixels(fill, b, origin, doc, effect, !!legacySampling(doc, l, fill))
   }
   if (fill.gradient || fill.type === 'solid' || fill.type === 'noise')
     return gradientPixels(fill, b, bounds, doc, effect)

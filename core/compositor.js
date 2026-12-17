@@ -26,6 +26,7 @@ import { boxFor, intersection, readPixels, readChannel, maskPlane } from './plan
 import { hasStyles, styleLayers } from './styles.js'
 import { passBlend } from './pass-blend.js'
 import { textColors, textMix } from './type-blend.js'
+import { legacySampling } from './pattern-origin.js'
 import { shapeParts, mergeShapeParts } from './shape-paint.js'
 import { fillPixels } from './fills.js'
 import { makeColorTransform, processTransform } from './tone.js'
@@ -570,6 +571,11 @@ function paintStyled(back, src, l, b, state, mask, base, clips, groupOpacity = 1
 
 function paint(back, l, clips, b, state) {
   if (l.hidden || l.outsideClip || l.opacity === 0) return
+  // The stored raster of an old fill can use newer resampling than
+  // the merged page. Rebuild only this placement, keeping its PSD cache.
+  if (l.patternSampling?.target === 'fill' && !l.vectorMask && !l.vectorStroke?.strokeEnabled &&
+      legacySampling(state.doc, l, l.vectorFill))
+    l = { ...l, forceVector: true, fillDomain: state.doc }
   // The cache of a fill can be cropped to its opaque mask bounds.
   // Feather and density reveal pixels outside it. A solid fill has
   // additional coverage beyond the document for shadow calculations.
@@ -730,6 +736,7 @@ function simple(l, single = false) {
     !l.clipping &&
     (l.hidden ||
       (!l.mask &&
+        !l.patternSampling &&
         !l.vectorMask &&
         !l.adjustment &&
         !l.effects &&

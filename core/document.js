@@ -8,7 +8,8 @@ import { smartToLayers } from './smart-layers.js'
 import { convertSmart } from './smart-convert.js'
 import { inheritRaster } from './raster-input.js'
 import { supplementaryPatterns } from './pattern-reader.js'
-import { hasPattern } from './pattern-origin.js'
+import { hasPattern, legacySampling } from './pattern-origin.js'
+import { detectPatternSampling } from './pattern-preview.js'
 import { editSlices, describeSlices } from './slices.js'
 import { syncLayerSlices } from './slice-layout.js'
 import { loadSlices, saveSlices } from './slice-record.js'
@@ -539,6 +540,8 @@ export function openDocument(input, fileOptions = {}) {
     }
   }
   doc.baseCount = doc.layers.length
+  const sampling = detectPatternSampling(doc)
+  if (sampling) sampling.layer.patternSampling = sampling.hint
   restoreFloatComposite(doc, scan, warn)
   loadTimeline(doc, psd.imageResources, scan, warn)
   loadFrames(doc, psd.imageResources?.animations, warn, scan)
@@ -604,6 +607,7 @@ export function inspectDocument(d) {
         hasMask: !!userMask(l),
         hasVectorMask: !!l.vectorMask,
         vector: shapeInfo(d, l),
+        patternSampling: legacySampling(d, l),
         smart: smartInfo(d, l, counts),
         locked: l.locked || false,
         ...layerDetails(l),

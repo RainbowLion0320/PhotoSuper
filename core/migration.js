@@ -6,6 +6,7 @@ import { makeColorTransform } from './tone.js'
 import { userMask } from './user-mask.js'
 import { adjustmentRisk, compatibilityFor } from './adjustment-risk.js'
 import { patternTargets } from './pattern-resample.js'
+import { legacySampling } from './pattern-origin.js'
 
 const key = (s) => String(s).normalize('NFKC').toLowerCase().replace(/[\s._-]/g, '')
 const basename = (s) => String(s ?? '').split(/[\\/:]/).at(-1).replace(/\0/g, '')
@@ -118,7 +119,12 @@ export function migrationReport(doc, matches = new Map()) {
       if (l.clipping) review('clip', '检查剪贴范围和底层透明度')
       if (l.vectorFill?.type === 'pattern' && !doc.patterns?.some((pt) => pt.id === l.vectorFill.id))
         protect('pattern', '缺少图案资源，请保留原稿')
-      if (patternTargets(l).some(({ paint }) => {
+      const sampling = legacySampling(doc, l)
+      if (sampling) {
+        const label = sampling.target === 'overlay' ? '图案叠加' : '图案填充'
+        review('patternScale', label + '使用旧版取样预览，' + sampling.matched + ' / ' +
+          sampling.samples + ' 个采样点与原稿吻合。交给新版 Photoshop 前可转换副本')
+      } else if (patternTargets(l).some(({ paint }) => {
         const scale = Math.round((paint.scale ?? 1) * 100)
         return paint.angle == null && scale > 0 && scale < 100 && ![25, 50].includes(scale)
       })) review('patternScale', '缩小的图案可能使用旧版取样，可比较原稿后选择是否转换')

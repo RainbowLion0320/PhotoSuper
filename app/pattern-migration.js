@@ -1,6 +1,7 @@
 import { check } from '../core/surface.js'
 import { patternReduction, patternTargets } from '../core/pattern-resample.js'
-import { applyOperation, renderDocument, snapshot } from '../core/document.js'
+import { applyOperation, renderDocument, snapshot, locate } from '../core/document.js'
+import { legacySampling } from '../core/pattern-origin.js'
 import { compareCanvases } from '../core/difference.js'
 import { propertyPanel } from './styles-panel.js'
 import { choose, toast } from './ui.js'
@@ -17,7 +18,9 @@ export function legacyPatternPanel({ doc, layer, paint, apply, download }) {
       return false
     }
   }
-  const first = targets.findIndex(available)
+  const hint = legacySampling(doc, layer)
+  const detected = targets.findIndex((item) => item.target === hint?.target && available(item))
+  const first = detected < 0 ? targets.findIndex(available) : detected
   if (first === -1) patternReduction(doc, layer, targets[0])
   const options = Object.fromEntries(
     targets.map(({ label, paint }, i) => [i, label + ' · ' + Math.round(100 * (paint.scale ?? 1)) + '%']),
@@ -31,6 +34,7 @@ export function legacyPatternPanel({ doc, layer, paint, apply, download }) {
     doc.versionInfo?.hasRealMergedData !== false &&
     !doc.missingLayers
   const body = `${choose('图案位置', 'target', options, String(first))}
+ <div class="patternMessage" data-hint hidden></div>
  <div class="patternChange"><span></span><b>→</b><span></span></div>
  <div class="patternMessage">先缩小图案，再补偿缩放比例。只替换选中的图案引用，保留原图案和偏移。</div>
  <div class="patternOriginal">
@@ -59,24 +63,31 @@ export function legacyPatternPanel({ doc, layer, paint, apply, download }) {
     }
   }
   const measure = (d) => compareCanvases(doc.composite, renderDocument({ ...d, recompose: true }))
-  let baseline
+  let baseline, regular
   if (compare)
     compare.onclick = () => {
       try {
-        baseline ??= measure(doc)
+        const matched = targets[+picker.value].target === hint?.target
+        if (matched && !regular) {
+          const standard = snapshot(doc)
+          delete locate(standard, layer.id).l.patternSampling
+          regular = measure(standard)
+        }
+        if (!matched) baseline ??= measure(doc)
+        const before = matched ? regular : baseline
         const draft = snapshot(doc)
         applyOperation(draft, ops()[0])
         const after = measure(draft)
         const row = (label, m) =>
           `<tr><td>${label}</td><td>${m.mae.toFixed(4)}</td><td>${m.max}</td><td>${m.affected.toLocaleString('zh-CN')}</td></tr>`
         const verdict =
-          after.mae === baseline.mae
+          after.mae === before.mae
             ? '平均差相同，请检查局部纹理'
-            : after.mae < baseline.mae
+            : after.mae < before.mae
               ? '转换后更接近原稿'
-              : '当前方式更接近原稿，建议取消'
+              : '常规重绘更接近原稿，请复核纹理'
         result.innerHTML = `<table><thead><tr><th>重绘</th><th>平均差</th><th>最大差</th><th>超差像素</th></tr></thead>
-    <tbody>${row('当前', baseline)}${row('转换后', after)}</tbody></table>
+    <tbody>${row(matched ? '常规取样' : '当前', before)}${row('转换后', after)}</tbody></table>
     <strong>${verdict}</strong><div class="patternMessage">对照全图的 8 位预览，超差指差值大于 2。</div>`
         result.hidden = false
       } catch (error) {
@@ -86,6 +97,10 @@ export function legacyPatternPanel({ doc, layer, paint, apply, download }) {
     }
   function update() {
     if (result) result.hidden = true
+    const note = q('[data-hint]')
+    note.hidden = targets[+picker.value].target !== hint?.target
+    if (!note.hidden)
+      note.textContent = '已按旧版取样预览，原始图案仍在。确认后会为新版 Photoshop 创建独立图案。'
     const { ref, percent, scale, width, height } = patternReduction(doc, layer, targets[+picker.value])
     const [a, b] = box.querySelectorAll('.patternChange span')
     a.textContent = ref.bounds.w + ' × ' + ref.bounds.h + ' · ' + percent + '%'

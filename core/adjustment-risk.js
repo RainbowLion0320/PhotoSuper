@@ -3,6 +3,7 @@
 // These observations are not input validation or restrictions on editing.
 import { adjustmentNames } from './adjustment-edit.js'
 import { mapInkPlan } from './map-ink.js'
+import { legacySampling } from './pattern-origin.js'
 
 const gray = new Set([
   'vibrance',
@@ -96,8 +97,14 @@ export function riskSummary(risks) {
 export function compatibilityFor(doc) {
   const photoshop = photoshopRisks(doc)
   const inks = doc.mode === 'CMYK' && mapInkPlan(doc)
-  if (!photoshop.length && !inks?.components) return doc.compatibility
+  function hasPreview(layers) {
+    return layers?.some((l) => legacySampling(doc, l) || hasPreview(l.children))
+  }
+  const preview = doc.patterns?.length && hasPreview(doc.layers)
+  if (!photoshop.length && !inks?.components && !preview) return doc.compatibility
   const warnings = [...doc.compatibility.warnings]
+  if (preview)
+    warnings.unshift('图案预览采用与原稿吻合的旧版取样。交给新版 Photoshop 前，请用「旧版图案缩放」对照并另存副本。')
   if (inks?.components)
     warnings.unshift(
       'Photoshop 重存时，' + inks.stops + ' 个渐变映射色标的墨量可能偏高 0.01 个百分点。可在「存储 PSD 或 PSB 副本」中勾选「对齐 Photoshop 渐变墨量」。',

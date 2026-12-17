@@ -200,7 +200,7 @@ const groups = {
     colorProfile: ['指定、移除或转换 ICC，可从 CSF 选工作空间，临时设置未标记 CMYK', 'Assign, discard or convert ICC. CSF profileFile takes space for RGB, CMYK, Grayscale or Spot. working and resetWorking control temporary untagged CMYK.'],
   },
   绘画与修图: {
-    pattern: ['定义、导入或转换旧版图案', 'Define a pattern, import PAT, or smooth a reduced unrotated pattern on one layer. Keeps the original tile.'],
+    pattern: ['定义、导入或转换旧版图案', 'Define a pattern, import PAT, or smooth a reduced unrotated pattern on one layer. Inspect patternSampling for detected legacy previews. Smooth creates a separate tile and keeps the original.'],
     patternLayer: ['图案填充图层', 'Create or update an editable pattern fill. Updating a foreign-depth pattern creates a document-depth copy and keeps the original preset.'],
     fill: ['填充颜色或图案', 'Fill with working hex, {screen: "#rrggbb"} for sRGB, sampler pixelColor or matching CMYK {c,m,y,k} or Lab {l,a,b} components. Use hex for masks, channels or patterns.'],
     bucket: ['油漆桶', 'Flood fill by similarity. Use working hex, {screen: "#rrggbb"} for sRGB, sampler pixelColor, CMYK percentages or Lab values matching the document. For exact values use colorMatch channels with tolerance 0. Use blendMode clear for magic erase.'],
