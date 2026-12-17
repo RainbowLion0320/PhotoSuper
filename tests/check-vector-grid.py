@@ -8,21 +8,9 @@ from pathlib import Path
 import numpy as np
 from psd_tools import PSDImage
 
+from vector_layers import alpha
+
 logging.disable(logging.WARNING)
-
-
-def alpha(doc, layer):
-    x, y, r, b = layer.bbox
-    out = np.zeros((doc.height, doc.width), np.int16)
-    i, j = max(x, 0), max(y, 0)
-    u, v = min(r, doc.width), min(b, doc.height)
-    if u <= i or v <= j:
-        return out
-    channel = layer._channels[[c.id for c in layer._record.channel_info].index(-1)]
-    data = channel.get_data(layer.width, layer.height, 8, doc.version)
-    plane = np.frombuffer(data, dtype=np.uint8).reshape(layer.height, layer.width)
-    out[j:v, i:u] = plane[j - y : v - y, i - x : u - x]
-    return out
 
 
 def check(root):

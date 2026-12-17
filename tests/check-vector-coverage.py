@@ -6,23 +6,9 @@ from pathlib import Path
 import sys
 import numpy as np
 from psd_tools import PSDImage
-from vector_layers import read_layers
+from vector_layers import dash_values, read_layers
 
 logging.disable(logging.WARNING)
-
-
-def dash_values(layer):
-    st = layer.tagged_blocks.get_data(b"vstk")
-    (path,) = layer.vector_mask.paths
-    return (
-        layer.name,
-        st[b"strokeStyleLineAlignment"].enum,
-        st[b"strokeStyleLineCapType"].enum,
-        st[b"strokeStyleLineWidth"].value,
-        st[b"strokeStyleLineDashOffset"].value,
-        tuple((k.preceding, k.anchor, k.leaving) for k in path),
-        [v.value for v in st.get(b"strokeStyleLineDashSet", [])],
-    )
 
 
 root = Path(sys.argv[1])

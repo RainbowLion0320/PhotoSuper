@@ -183,7 +183,8 @@ export function strokePlane(paths, box, radius, st, dashes, offset, center, mask
       ? []
       : null
   const { segment, corner, end, append, overflow } = ink(out, radius, st, center, !!dash)
-  let work = 0
+  let work = 0,
+    markKnots = 0
   for (const path of shapes) {
     if (center) dash = pattern(sizes, offset)
     let x,
@@ -200,7 +201,7 @@ export function strokePlane(paths, box, radius, st, dashes, offset, center, mask
       if (!run?.length) return
       if (marks) {
         const mark = insetMark(run, radius)
-        if (mark) marks.push(mark)
+        if (mark && (markKnots += mark.knots.length) <= 131072) marks.push(mark)
         else marks = null
       }
       insetDash(run, radius, st.lineCapType, end, append)

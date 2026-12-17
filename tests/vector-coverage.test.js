@@ -603,6 +603,36 @@ test('Dash redraw keeps the outgoing tangent at a rounded PSD extremum and split
   }
 })
 
+test('A partial inset dash follows the outer rim up to a smooth anchor, preserving the mask', () => {
+  // Raw alpha samples read independently from Photoshop 27.4 resaves of
+  // arc-13-13 / d3-0, arc-130-130 / d3-8 and arc-160-120 / d7-8.
+  for (const [rx, ry, width, first, samples] of [
+    [13, 13, 3, 13, [[20, 37, 50]]],
+    [130, 130, 3, null, [[12, 147, 225], [44, 227, 219], [78, 255, 115], [107, 267, 96]]],
+    [160, 120, 7, null, [[12, 142, 99], [52, 211, 195], [93, 236, 150], [113, 243, 185]]],
+  ]) {
+    const w = 2 * rx + 24, h = 2 * ry + 24
+    const d = create(w, h, '#237972')
+    edit(d, {
+      op: 'shape', kind: 'ellipse', x: 12, y: 12, width: rx * 2, height: ry * 2,
+      strokeWidth: width, fillEnabled: false, color: '#000000', strokeColor: '#ffffff',
+      position: 'inside', dashes: [first ?? ((rx + ry) * Math.PI) / 4 - 1, 2048],
+    })
+    for (const copy of [d, open(save(d)), open(save(d, { psb: true }))]) {
+      const layer = copy.layers[1]
+      const paths = structuredClone(layer.vectorMask.paths)
+      const full = shapeTile(copy, layer, { x: 0, y: 0, w, h })
+      for (const [x, y, value] of samples) {
+        const alpha = full[4 * (y * w + x) + 3]
+        assert.equal(Math.round(alpha * 255), value)
+        assert.equal(shapeTile(copy, layer, { x, y, w: 1, h: 1 })[3], alpha)
+      }
+      assert.deepEqual(layer.vectorMask.paths, paths)
+      assert.equal(paths[0].knots.length, 4)
+    }
+  }
+})
+
 test('Rotated circular strokes cross both axes on a single smooth edge', () => {
   const b = { x: 0, y: 0, w: 208, h: 208 }
   const d = create(208, 208)

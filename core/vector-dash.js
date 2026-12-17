@@ -25,6 +25,38 @@ function endpoint(edge, start, curve) {
   const factor = Math.sign(q - p) / speed
   return { x, y, dx: vx * factor, dy: vy * factor, speed, t }
 }
+
+// A dash that leaves or reaches a smooth knot shares only part of its
+// outside edge with the fill. A full quarter and an isolated slice between
+// two cuts have different rasterization. Keep those as original cubics.
+// Refine just the shoulder, leaving both cap tangents and the parallel
+// inside edge intact. For a circular arc the chord error is approximately
+// 3 * handle * turn / (8 * count²). Target about 1/96 px, with a hard cap.
+function appendRim(chain, a, b, l, k) {
+  const start = a.t === 0 || a.t === 1
+  const end = b.t === 0 || b.t === 1
+  if (start === end || !l || !k) return appendCubic(chain, a, b, l, k)
+  const turn = Math.hypot(a.dx - b.dx, a.dy - b.dy)
+  const count = Math.min(128, Math.ceil(6 * Math.sqrt(Math.max(l, k) * turn)))
+  if (count < 2) return appendCubic(chain, a, b, l, k)
+  let prev = a
+  for (let i = 1; i < count; i++) {
+    const t = i / count,
+      u = 1 - t
+    const s = t * t * (3 - 2 * t),
+      r = 3 * u * u * t * l,
+      q = 3 * u * t * t * k
+    const p = {
+      x: a.x + (b.x - a.x) * s + r * a.dx - q * b.dx,
+      y: a.y + (b.y - a.y) * s + r * a.dy - q * b.dy,
+      dx: 0, dy: 0,
+    }
+    if (!appendCubic(chain, prev, p, 0, 0)) return false
+    prev = p
+  }
+  return appendCubic(chain, prev, b, 0, 0)
+}
+
 export function insetMark(run, radius) {
   const outer = [],
     inner = []
@@ -40,7 +72,7 @@ export function insetMark(run, radius) {
     const span = Math.abs(b.t - a.t)
     const l = a.speed * span,
       k = b.speed * span
-    if (!appendCubic(outer, a, b, l, k) || !appendOffset(inner, a, b, l, k, radius)) return
+    if (!appendRim(outer, a, b, l, k) || !appendOffset(inner, a, b, l, k, radius)) return
   }
   for (let i = inner.length - 1; i >= 0; i--) {
     const [a, b, x, y, c, d] = inner[i]
