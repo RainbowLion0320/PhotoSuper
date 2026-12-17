@@ -55,7 +55,7 @@
                        Type="integer" Value="1" KeyPath="yes" />
         <Shortcut Id="DesktopShortcut" Name="PhotoSuper" Directory="DesktopFolder"
                   Description="PhotoSuper 分层图像编辑器" Icon="PhotoSuper.ico"
-                  WorkingDirectory="INSTALLFOLDER" Target="[#EditorExe]" />
+                  WorkingDirectory="INSTALLFOLDER" Target="[INSTALLFOLDER]PhotoSuper.exe" />
       </Component>
 
       <!-- An optional choice in Open With. Never write UserChoice or change

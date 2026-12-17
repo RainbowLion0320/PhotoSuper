@@ -30,7 +30,12 @@ function Assert-SetupCycle([bool]$ok, [string]$message) {
     if (-not $ok) { throw $message }
 }
 function Get-FileDigest([string]$path) {
-    (Get-FileHash -Algorithm SHA256 -LiteralPath $path).Hash
+    # npm can launch Windows PowerShell with a pwsh module path. Use the
+    # same streaming .NET digest as the release verifier in either host.
+    $source = [IO.File]::OpenRead($path)
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try { return [BitConverter]::ToString($sha.ComputeHash($source)).Replace('-', '') }
+    finally { $sha.Dispose(); $source.Dispose() }
 }
 function Get-ProductEntries {
     Get-ChildItem -LiteralPath $arp | Get-ItemProperty | Where-Object DisplayName -eq $Identity
@@ -56,6 +61,19 @@ function Assert-Removed {
     }
     Assert-SetupCycle (@(Get-ChildItem -LiteralPath $local -File -Filter '*.lnk' -Recurse).Count -eq 0) 'Orphan links'
 }
+function Assert-Shortcut([string]$path, [string]$directory) {
+    Assert-SetupCycle (Test-Path -LiteralPath $path -PathType Leaf) 'Missing shortcut'
+    $shell = New-Object -ComObject WScript.Shell
+    try {
+        # CreateShortcut reads an existing link. Do not call Save or launch it.
+        $entry = $shell.CreateShortcut($path)
+        try {
+            Assert-SetupCycle ($entry.TargetPath -eq (Join-Path $directory 'PhotoSuper.exe')) 'Shortcut opens another executable'
+            Assert-SetupCycle ($entry.WorkingDirectory.TrimEnd('\') -eq $directory) 'Shortcut opens in the wrong location'
+            Assert-SetupCycle ([string]::IsNullOrEmpty($entry.Arguments)) 'Unexpected shortcut arguments'
+        } finally { [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($entry) }
+    } finally { [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($shell) }
+}
 function Assert-Installed([string]$expected, [string]$version, [bool]$shortcut) {
     Assert-Kept
     $entries = @(Get-ProductEntries)
@@ -68,8 +86,10 @@ function Assert-Installed([string]$expected, [string]$version, [bool]$shortcut) 
         Assert-SetupCycle ((Get-FileDigest $item.FullName) -eq (Get-FileDigest (Join-Path $expected $item.Name))) "Mismatch: $($item.Name)"
     }
     $link = $Identity + '.lnk'
-    Assert-SetupCycle (Test-Path -LiteralPath (Join-Path $local ('TestPrograms\' + $link))) 'Start menu link missing'
-    Assert-SetupCycle ((Test-Path -LiteralPath (Join-Path $local ('TestDesktop\' + $link))) -eq $shortcut) 'Desktop link not as requested'
+    Assert-Shortcut (Join-Path $local ('TestPrograms\' + $link)) $expected
+    $desk = Join-Path $local ('TestDesktop\' + $link)
+    Assert-SetupCycle ((Test-Path -LiteralPath $desk) -eq $shortcut) 'Desktop link not as requested'
+    if ($shortcut) { Assert-Shortcut $desk $expected }
     $cmd = (Get-Item -LiteralPath ('HKCU:\Software\' + $Identity + '\Classes\Applications\PhotoSuper.exe\shell\open\command')).GetValue('')
     Assert-SetupCycle ($cmd -ceq ('"' + $expected + '\PhotoSuper.exe" "%1"')) 'Open With target changed'
     Write-TestResult "One entry, version $version, 10 identical files, desktop shortcut $shortcut, Open With and user files checked"
@@ -131,8 +151,15 @@ Assert-SetupCycle ($inspect.Property('ProductName') -ceq $Identity -and
 [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($inspect)
 [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($install)
 $log = Join-Path $qa 'prior.log'
-$prior = Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\msiexec.exe') -WindowStyle Hidden -Wait -PassThru -ArgumentList ('/i "' + $legacy + '" /qn /norestart /L*v "' + $log + '"')
-Assert-SetupCycle ($prior.ExitCode -eq 0 -and (Get-ItemProperty -LiteralPath $reg).Directory.TrimEnd('\') -eq $default) 'Cannot seed original editor'
+# A pending administrative extraction temporarily owns the MSI service.
+# Only retry ERROR_INSTALL_ALREADY_RUNNING, before any install took place.
+for ($attempt = 0; $attempt -lt 12; $attempt++) {
+    $prior = Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\msiexec.exe') -WindowStyle Hidden -Wait -PassThru -ArgumentList ('/i "' + $legacy + '" /qn /norestart /L*v "' + $log + '"')
+    if ($prior.ExitCode -ne 1618 -or $attempt -eq 11) { break }
+    Start-Sleep -Seconds 5
+}
+Assert-SetupCycle ($prior.ExitCode -eq 0) "Cannot install the isolated old editor ($($prior.ExitCode)). See $log"
+Assert-SetupCycle ((Get-ItemProperty -LiteralPath $reg).Directory.TrimEnd('\') -eq $default) 'Unexpected original editor path'
 New-Item -ItemType Directory -Path (Split-Path -Parent $draft) | Out-Null
 [IO.File]::Copy($source, $project)
 [IO.File]::Copy($source, $draft)

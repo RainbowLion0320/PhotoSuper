@@ -115,7 +115,8 @@ function Test-SetupTables {
     $destinations = @()
     while ($null -ne ($shortcut = $query.Fetch())) {
         $destinations += $shortcut.StringData(1)
-        Assert-Setup ($shortcut.StringData(2) -ceq '[#EditorExe]') 'Unexpected shortcut target'
+        $target = if ($shortcut.StringData(1) -eq 'DesktopFolder') { '[INSTALLFOLDER]PhotoSuper.exe' } else { '[#EditorExe]' }
+        Assert-Setup ($shortcut.StringData(2) -ceq $target) 'Unexpected shortcut target'
     }
     Assert-Setup ($destinations.Count -eq 2 -and $destinations -contains 'ProgramMenuFolder' -and
         $destinations -contains 'DesktopFolder') 'Shortcut destinations changed'
