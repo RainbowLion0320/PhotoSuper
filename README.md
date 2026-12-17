@@ -1,5 +1,13 @@
 # PhotoSuper
 
+**复制下面这句话给能操作本地文件的 AI，再告诉它你想做什么。** 改图时附上原稿就行。
+
+```text
+请用 https://github.com/RainbowLion0320/PhotoSuper 帮我做图或改图，按仓库里的 AI.md 自行配置并在本地完成，保留原稿，交付重开检查过的分层文件和预览图。
+```
+
+例如，附上海报后说「把标题改成春日市集，保留字体和排版，再给我一张适合发朋友圈的图」。[给 AI 的操作指南](AI.md)
+
 一款离线运行的分层图像编辑器，提供 Windows x64 和 macOS 桌面应用、单文件网页版、命令行和 MCP 服务。重点验证 PSD 往返、可继续编辑的图层和批量操作。**请保留原稿。不同渲染器仍有差异，生产文件需在目标版本的 Photoshop 中复核。**
 
 A local layered image editor for Windows, macOS and the browser. The editor, CLI and stdio MCP server use one PSD engine. PhotoSuper is open source under the [MIT license](LICENSE). This is an early public release. Keep originals and verify edited copies in Photoshop before production use.
