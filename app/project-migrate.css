@@ -1,0 +1,96 @@
+.projectMigrate {
+  width: min(934px, 94vw);
+  height: min(708px, 91vh);
+  max-height: none;
+  max-width: none;
+  overflow: hidden;
+  background: #202124;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  border-radius: 9px;
+}
+.projectMigrate[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+.projectMigrate [hidden] { display:none }
+.projectMigrate :is(header, footer, label, header strong, section > div, .pmIndex, .pmHeading) {
+  display: flex; align-items: center; gap: 8px;
+}
+.projectMigrate :is(header, footer) {
+  padding: 13px 18px; background: #2b2c30;
+}
+.projectMigrate header { border-bottom: 1px solid #131417; gap: 16px }
+.projectMigrate header strong { font-size: 15px }
+.projectMigrate :is(header svg, li.ok em) { color: var(--mint) }
+.projectMigrate :is(header span,footer span,.pmIndex,.pmHeading label) { color: #b5b8bf; font-size: 12px }
+.projectMigrate header button { margin-left: auto }
+.projectMigrate header button svg { color: inherit }
+.pmBody { display:grid; grid-template-columns: 294px minmax(0,1fr); overflow:hidden }
+.projectMigrate fieldset {
+  min-width: 0; padding: 0 19px; margin: 0; overflow: auto; border: none;
+  border-right: 1px solid #151518; background: #26272b
+}
+.projectMigrate fieldset:disabled { opacity: .65 }
+.projectMigrate section { padding: 13px 0; border-bottom: 1px solid #393a40 }
+.projectMigrate section label + label { margin-top: 10px }
+.projectMigrate section [data-protect-info] { margin-bottom: 0 }
+.projectMigrate [data-press] .proofLoad { margin-top: 0; justify-content: flex-start; flex-wrap: wrap }
+.projectMigrate [data-press] .localProfiles { display: grid; margin-top: 8px }
+.projectMigrate [data-press] select { min-width: 0; width: 100% }
+.projectMigrate section:last-child { border: none }
+.projectMigrate section p {
+  color: #b5b8bf; margin: 7px 0 12px; line-height: 1.65; font-size: 12px;
+  overflow: auto; overflow-wrap: anywhere; max-height: 98px;
+}
+.projectMigrate label { cursor: pointer; gap: 6px; white-space: nowrap }
+.projectMigrate input[type=checkbox] { accent-color: var(--mint); margin: 0; width:14px; height:14px; flex: 0 0 14px }
+.projectMigrate fieldset label { white-space: normal; line-height: 1.4 }
+.projectMigrate :is(section,footer) button:not(.primary) {
+  border: 1px solid #4e5056; background: #393a40;
+}
+.projectMigrate :is(section,footer) button:not(.primary):enabled:hover { background:#4c4f58 }
+.projectMigrate section button { font-size: 12px; height: 29px }
+.projectMigrate section [aria-label] { padding: 0 5px; margin-left: auto }
+.pmResults {
+  display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-height: 0; padding: 0 18px;
+}
+.pmHeading { justify-content: space-between; padding: 18px 0 14px; border-bottom: 1px solid #404146 }
+.pmHeading label:has(:disabled) { color:#85878d; cursor:default }
+.projectMigrate ol { list-style:none; padding:0; margin:0; overflow:auto }
+.projectMigrate li {
+  display: grid; grid-template-columns: minmax(0,1fr) auto 64px; gap: 15px; padding: 10px 0;
+  min-height: 45px; align-items: center; border-bottom: 1px solid #35363b;
+}
+.projectMigrate li :is(b, small) { display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
+.projectMigrate li b { font-weight: 500 }
+.projectMigrate li [data-risk] { margin-top: 6px; font-size: 12px; line-height: 1.5 }
+.projectMigrate li [data-risk] summary { cursor: pointer; color: #eac184 }
+.projectMigrate li.ok [data-risk] summary { color: var(--mint) }
+.projectMigrate li [data-risk] p { margin: 6px 0 0; color: #c0c4cb; overflow-wrap: anywhere }
+.projectMigrate li [data-risk] strong { color: #ecedf0; font-weight: 500 }
+.projectMigrate li small:not(:empty) { color: #a9abb4; margin-top: 4px; font-size:12px }
+.projectMigrate li:is(.failed,.review) small { overflow-wrap:anywhere; white-space:normal; line-height:1.4 }
+.projectMigrate li :is(em,span) { font-style:normal; font-size:12px; color:#a5a7b0; text-align:right }
+.projectMigrate li.failed em { color:#ffad9f }
+.projectMigrate li.review em, .projectMigrate .issue { color:#eac184 }
+.pmIndex { padding: 7px 0; border-top: 1px solid #404146 }
+.pmIndex [data-count] { margin-right: auto }
+.pmIndex button { font-size:18px }
+.projectMigrate footer { border-top:1px solid #141518; position: relative; min-height:62px }
+.projectMigrate footer span { flex: 1; overflow:hidden; line-height:1.45; max-height:3em; overflow-wrap:anywhere }
+.projectMigrate footer button { height:33px; padding:0 13px }
+.projectMigrate progress { position:absolute; width:100%; bottom:61px; height:3px; z-index:2; accent-color:var(--mint) }
+@media (max-width: 740px) {
+ .pmBody { grid-template-columns: 242px minmax(0,1fr) }
+ .projectMigrate fieldset, .pmResults { padding: 0 10px }
+ .projectMigrate li { grid-template-columns: minmax(0,1fr) 48px; gap: 5px }
+ .projectMigrate li span { display: none }
+ .pmHeading { flex-wrap: wrap }
+ .projectMigrate :is(header,footer) { padding: 9px; gap:6px }
+}
+@media (max-width: 540px) {
+ .pmBody { display:flex; flex-direction:column; overflow:auto }
+ .projectMigrate fieldset { overflow:visible }
+ .projectMigrate .pmResults { min-height:280px }
+ .projectMigrate footer span { display: none }
+ .projectMigrate footer:has([data-dry][hidden]) span { display:block }
+ .projectMigrate footer { justify-content:flex-end }
+}

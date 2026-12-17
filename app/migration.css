@@ -1,0 +1,307 @@
+dialog.migration {
+  width: min(942px, calc(100vw - 38px));
+  height: min(704px, calc(100dvh - 40px));
+  max-width: 100vw;
+  max-height: 100dvh;
+  background: #222326;
+  overflow: hidden;
+  --mg-line: #3c3d40;
+  --mg-gold: #ffc486;
+  --mg-faint: #aaadb5;
+  font: 13px/1.55 "Segoe UI Variable Text", "PingFang SC", "Microsoft YaHei UI", sans-serif;
+}
+.migration[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.migration :is(.dialog-title, .mgTabs, .mgTools, .mgFilter, .dialog-title strong) {
+  display: flex;
+  align-items: center;
+}
+.migration .dialog-title {
+  gap: 18px;
+  padding: 12px 14px 12px 21px;
+  background: #2a2b2f;
+}
+.migration .dialog-title strong {
+  flex: none;
+  gap: 9px;
+  letter-spacing: .02em;
+}
+.migration .dialog-title strong svg { color: var(--mint) }
+.migration .mgName {
+  flex: 1;
+  color: var(--mg-faint);
+  font-weight: 400;
+  font-size: 12px;
+}
+.migration .mgName, .mgRows b, .mgRows small, .mgSelected b {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mgBody {
+  display: grid;
+  grid-template-columns: minmax(244px, 32%) minmax(0, 1fr);
+  min-height: 0;
+}
+.mgSummary {
+  padding: 20px;
+  display: flex;
+  flex-flow: column;
+  gap: 16px;
+  background: #1d1e21;
+  border-right: 1px solid var(--mg-line);
+  overflow: auto;
+}
+.mgPreview {
+  display: grid;
+  place-items: center;
+  grid-template: 100% / 100%;
+  background: #121315;
+  min-height: 98px;
+  height: clamp(120px, 25vh, 182px);
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: 4px;
+}
+.mgFrame {
+  overflow: hidden;
+  position: relative;
+}
+.mgFrame canvas { width: 100%; height: 100%; display: block }
+.mgFrame span {
+  position: absolute;
+  box-shadow: inset 0 0 0 1.5px var(--mint), inset 0 0 0 2.5px #1118, 0 0 0 300px #15151960;
+}
+.mgSpecs, .mgDelivery, .mgRun {
+  display: grid;
+  gap: 4px;
+  color: var(--mg-faint);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.mgSpecs span:first-of-type { font-variant-numeric: tabular-nums }
+.mgSpecs strong, .mgDelivery strong { font-size: 13px; font-weight: 600; color: var(--fg) }
+.mgDelivery { border-top: 1px solid var(--mg-line); padding-top: 14px }
+.mgDelivery summary { color: var(--mg-gold); cursor: pointer; padding: 4px 0 }
+.mgDelivery p { margin: 2px 0; user-select: text }
+.mgDelivery details p { margin: 6px 0 }
+.mgRun { margin-top: auto; gap: 9px }
+.mgRun button {
+  color: var(--mint);
+  background: #23352f;
+  border: 1px solid #42675b;
+  padding: 5px;
+  font-weight: 600;
+  font-size: 13px;
+}
+.mgRun button:enabled:hover { background: #30483f }
+.mgRun [data-status=pass] { color: var(--mint) }
+.mgRun [data-status=review], .mgRun [data-status=error] { color: var(--mg-gold); user-select: text }
+.mgInventory {
+  display: grid;
+  grid-template-rows: auto auto minmax(0,1fr) auto;
+  min-height: 0;
+  min-width: 0;
+}
+.mgTabs {
+  padding: 0 21px;
+  gap: clamp(6px, 2vw, 24px);
+  border-bottom: 1px solid var(--mg-line);
+  overflow-x: auto;
+}
+.mgTabs button {
+  height: 49px;
+  padding: 0 1px;
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+  color: var(--mg-faint);
+}
+.mgTabs small { font-variant-numeric: tabular-nums; font-size: 11px }
+.mgTabs button[aria-pressed=true] { color: var(--mint); border-color: var(--mint); background: transparent }
+.mgTabs button[aria-pressed=true] small { color: var(--mint) }
+.mgFilter {
+  margin: 15px 19px 9px;
+  gap: 7px;
+  padding: 0 10px;
+  color: var(--sub);
+  border-radius: 5px;
+  border: 1px solid var(--mg-line);
+  background: #18191b;
+}
+.mgFilter:focus-within { border-color: #578976 }
+.mgFilter input[type=search] {
+  flex: 1;
+  height: 32px;
+  background: transparent;
+  color: var(--fg);
+  width: 0;
+  border: none;
+  outline: none;
+  padding: 0;
+}
+.mgRows {
+  min-height: 0;
+  padding: 1px 13px 8px;
+  overflow: auto;
+  scrollbar-gutter: stable;
+}
+.mgRows button[data-row] {
+  padding: 9px 11px;
+  min-height: 59px;
+  width: 100%;
+  display: grid;
+  grid-template-columns: 20px minmax(0,1fr) auto;
+  text-align: left;
+  gap: 11px;
+  justify-content: stretch;
+  border-bottom: 1px solid #ffffff09;
+  border-radius: 3px;
+}
+.mgRows b, .mgRows small, .mgSelected b { display: block }
+.mgRows b { font-weight: 500 }
+.mgRows small { font-size: 12px; margin-top: 2px }
+.mgRows :is(small, svg) { color: var(--mg-faint) }
+.mgRows button[aria-pressed=true] { background: #30413e; box-shadow: inset 2px 0 var(--mint) }
+.mgRows button[aria-pressed=true] small { color: #c3d5d0 }
+.mgRows button[aria-pressed=true] svg, .mgBadge[data-level=ready] { color: var(--mint) }
+.mgRows [data-more] { margin-top: 8px; width: 100%; color: var(--mint) }
+.mgBadge { font-size: 12px; color: var(--mg-gold) }
+.mgBadge[data-level=protected] { color: #ffac9c }
+.mgEmpty {
+  height: 100%;
+  display: flex;
+  flex-flow: column;
+  align-items: center;
+  justify-content: center;
+  color: var(--sub);
+  gap: 10px;
+}
+.mgDetail {
+  background: #292a2d;
+  padding: 13px 21px 16px;
+  border-top: 1px solid var(--mg-line);
+  min-height: 112px;
+  max-height: 28vh;
+  overflow: auto;
+}
+.mgSelected b { font-weight: 600 }
+.mgDetail p {
+  font-size: 12px;
+  color: #c4c6cc;
+  user-select: text;
+  overflow-wrap: anywhere;
+  margin: 4px 0 10px;
+}
+.mgTools { gap: 8px; flex-wrap: wrap }
+.mgTools select { max-width: min(214px, 100%); flex: 1 }
+.mgTools button, .migration .actions [data-do=proof] {
+  font-size: 12px;
+  border: 1px solid #494b50;
+}
+.mgTools [data-do=jump] { color: var(--mint); margin-left: auto }
+.migration .actions { padding: 13px 18px; background: #25262a; gap: 10px }
+.migration .actions [data-do=export] { padding: 0 6px }
+.mgNote { color: var(--sub); font-size: 11px; margin-right: auto; font-weight: 400 }
+.linkPackage {
+  width: min(770px, 95vw);
+  max-height: 94dvh;
+  line-height: 1.55;
+}
+.linkPackage[open] { display: grid; grid-template-rows: auto auto auto minmax(80px,1fr) auto auto }
+.lpProject, .lpBar { display: flex; align-items: center; gap: 10px; padding: 14px 18px 0 }
+.lpProject { color: var(--mint) }
+.lpProject b, .lpItem b, .lpItem span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.lpProject span { margin-left: auto; white-space: nowrap; color: var(--sub) }
+.lpBar { padding-bottom: 14px; flex-wrap: wrap }
+.lpBar label { margin-right: auto }
+.lpBar select { margin-left: 8px }
+.lpBar [data-add] { border: 1px solid #526e64; color: var(--mint) }
+.lpList {
+  background: #1b1c1e;
+  padding: 6px 15px;
+  min-height: 116px;
+  max-height: 45dvh;
+  overflow: auto;
+  border-block: 1px solid var(--rim);
+}
+.lpOver .lpList { outline: 2px dashed var(--mint); outline-offset: -5px }
+.lpItem {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) 66px minmax(0,1.2fr);
+  gap: 10px;
+  align-items: center;
+  padding: 12px 5px;
+}
+.lpItem + .lpItem { border-top: 1px solid var(--rim) }
+.lpItem select { width: 100%; min-width: 0; height: 32px }
+.lpItem span { font-size: 12px; color: var(--sub); margin-top: 3px }
+.lpItem small, .lpInfo .warn { color: #ffc486; font-size: 12px }
+.lpItem small[data-ready=true] { color: var(--mint) }
+.lpInfo { padding: 9px 18px; overflow-wrap: anywhere }
+.lpInfo p { margin: 4px 0 }
+.lpInfo [data-tally] { color: var(--sub); font-size: 12px }
+@media (max-width: 810px), (max-height: 610px) {
+  .mgNote { visibility: hidden; width: 0; height: 0; overflow: hidden }
+  .mgSummary { padding: 12px; gap: 9px }
+  .mgSummary .mgPreview { min-height: 60px; height: clamp(66px, 13dvh, 100px); flex-shrink: 1 }
+  .mgSpecs { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline }
+  .mgDelivery { padding-top: 8px; min-height: 60px; overflow: auto }
+  .mgDelivery details[open] { padding-right: 3px }
+  .mgRun { gap: 5px; flex-shrink: 0 }
+  .mgTabs { padding: 0 12px; gap: 12px }
+  .mgTabs button { height: 38px; font-size: 12px }
+  .mgFilter { margin: 8px 12px }
+  .mgRows { padding: 1px 6px 4px }
+  .mgRows button[data-row] { min-height: 48px; padding: 5px 9px }
+  .mgDetail { padding: 9px 12px; min-height: 85px; max-height: 33vh }
+  .migration .actions { padding: 9px 12px; gap: 5px }
+}
+@media (max-width: 665px) {
+  dialog.migration { width: calc(100vw - 10px); height: calc(100dvh - 10px) }
+  .mgBody { display: flex; flex-flow: column }
+  .mgSummary { display: grid; grid-template-columns: 22% 1fr 1.4fr; border-bottom: 1px solid var(--mg-line); max-height: 28vh }
+  .mgDelivery { grid-column: 1 / -1; padding: 0; border: none; min-height: 0 }
+  .mgDelivery :is(strong,p) { display: none }
+  .mgDelivery details p { display: block }
+  .mgPreview { height: 86px; min-height: 0 }
+  .mgRun { margin-top: 0 }
+  .mgInventory { flex: 1 }
+  .migration .actions button { padding: 0 7px; font-size: 12px }
+}
+
+.legacyPatternPanel.liveEditor {width:min(395px, calc(100vw - 22px))}
+.legacyPatternPanel .formbody {gap:12px}
+.legacyPatternPanel .patternMessage {color:var(--sub);font-size:12px;line-height:1.6}
+.legacyPatternPanel .patternChange {display:flex;align-items:center;justify-content:space-between;gap:6px}
+.legacyPatternPanel .patternChange span {
+  display:flex;justify-content:center;align-items:center;min-height:43px;flex:1;
+  padding:6px 3px;border-radius:5px;border:1px solid var(--rim);background:var(--ui);
+  font-size:12px;font-variant-numeric:tabular-nums;
+}
+.legacyPatternPanel .patternChange b {color:var(--sub)}
+.legacyPatternPanel .patternChange span:last-child {background:#203d37;border-color:#418c7a;color:var(--mint)}
+.legacyPatternPanel [data-compare] {height:29px;border:1px solid var(--rim);background:var(--hi);border-radius:5px}
+.legacyPatternPanel [data-compare]:hover {border-color:var(--sub)}
+.legacyPatternPanel table {width:100%;font-size:12px;border-collapse:collapse;margin-bottom:10px}
+.legacyPatternPanel :is(th,td) {
+  border-bottom:1px solid var(--rim);padding:6px 3px;text-align:right;font-variant-numeric:tabular-nums;
+}
+.legacyPatternPanel :is(th,td):first-child {text-align:left}
+.legacyPatternPanel th {font-weight:400;color:var(--sub)}
+.legacyPatternPanel strong {font-weight:500;font-size:13px}
+.legacyPatternPanel .patternResult .patternMessage {margin-top:5px}
+
+.legacyPatternPanel .patternOriginal {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 0;
+  border-block: 1px solid var(--rim);
+}
+.legacyPatternPanel .patternOriginal button {
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--mint);
+}

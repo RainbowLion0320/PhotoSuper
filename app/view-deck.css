@@ -1,0 +1,269 @@
+#viewDeck {
+  min-width: 0;
+  min-height: 0;
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+#viewDeck.multi {
+  gap: 4px;
+  background: #101113;
+  overflow: hidden;
+}
+#viewDeck [hidden],
+#viewControls[hidden] {
+  display: none !important;
+}
+#viewControls {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+}
+#viewControls select,
+#viewDeck .viewHead select {
+  padding: 2px 4px;
+  min-width: 0;
+  max-width: 100%;
+  height: 24px;
+  background-color: transparent;
+  border-color: transparent;
+  color: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+#viewControls select:hover,
+#viewDeck .viewHead select:hover {
+  background-color: #414448;
+}
+#viewControls .linked {
+  color: var(--mint);
+}
+#arrange {
+  width: 30px;
+  margin-right: 2px;
+}
+#viewControls > button,
+#arrange {
+  height: 28px;
+  flex: none;
+}
+#tabs {
+  max-width: calc(100% - 144px);
+}
+#tabbar:has(#viewControls:not([hidden])) #tabs {
+  max-width: calc(100% - 283px);
+}
+.docView {
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: 30px minmax(0, 1fr);
+  overflow: hidden;
+  container-type: inline-size;
+}
+.viewStage {
+  min-width: 0;
+  min-height: 0;
+  background: #161719;
+  position: relative;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+}
+.viewStage #workspace,
+.viewCopy {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.docView.active .viewStage > :not(#workspace) {
+  display: none;
+}
+.viewPaper {
+  position: absolute;
+  pointer-events: none;
+  background: repeating-conic-gradient(#a2a4a8 0% 25%, #d8d9dc 0% 50%) 0/18px 18px;
+  box-shadow: 0 5px 20px #0006;
+}
+.viewCopy {
+  cursor: grab;
+}
+.viewCopy:active {
+  cursor: grabbing;
+}
+.viewNotice {
+  position: absolute;
+  inset: 8px 8px auto;
+  padding: 6px 10px;
+  background: #342922;
+  color: #ffcd9f;
+  word-break: break-word;
+  font-size: 12px;
+}
+.viewHead {
+  display: flex;
+  align-items: center;
+  background: #212326;
+  color: #bec1c5;
+  gap: 2px;
+  padding: 0 3px;
+  border-top: 1px solid #3a3c40;
+  border-bottom: 1px solid #18191a;
+  min-width: 0;
+}
+.viewHead button {
+  height: 24px;
+  min-width: 22px;
+  padding: 0 4px;
+  border-radius: 4px;
+  font-size: 11px;
+  flex: none;
+  color: inherit;
+}
+.viewHead .viewNumber {
+  border: 1px solid #64686e;
+  font-size: 10px;
+  height: 18px;
+  min-width: 18px;
+  margin: 0 2px;
+}
+.viewHead.edited .viewNumber {
+  font-weight: 600;
+  color: #ffcf8a;
+}
+.viewHead [data-pane-action='document'] {
+  flex: 1;
+  text-overflow: ellipsis;
+}
+.viewHead [data-pane-action='compare'] {
+  width: 60px;
+}
+.docView.active .viewHead {
+  background: #323638;
+  color: #f6f8f8;
+  border-top-color: var(--mint);
+}
+.docView.active .viewNumber {
+  color: #13211e;
+  background: var(--mint);
+  border-color: var(--mint);
+}
+.viewHead.readOnly [aria-pressed='true'] {
+  color: #ffcb90;
+  background: #5c493a;
+}
+.viewHead .vZoom {
+  color: #b8bcc2;
+  font-variant-numeric: tabular-nums;
+}
+.viewResize,
+.viewWipe {
+  position: absolute;
+  z-index: 3;
+  touch-action: none;
+  user-select: none;
+}
+.viewResize[data-resize='x'],
+.viewWipe {
+  top: 0;
+  bottom: 0;
+  width: 8px;
+  transform: translateX(-50%);
+  cursor: col-resize;
+}
+.viewResize[data-resize='y'] {
+  left: 0;
+  right: 0;
+  height: 8px;
+  transform: translateY(-50%);
+  cursor: row-resize;
+}
+.viewResize:focus-visible,
+.viewResize:hover,
+.viewResize:active {
+  background: #88f3cd66;
+  outline: none;
+}
+.viewWipe {
+  width: 15px;
+  background: linear-gradient(
+    90deg,
+    transparent 6px,
+    #1119 6px,
+    #fff 7px,
+    #fff 8px,
+    #1119 9px,
+    transparent 9px
+  );
+}
+.viewWipe:after {
+  content: '‹ ›';
+  font-size: 14px;
+  text-align: center;
+  line-height: 20px;
+  position: absolute;
+  left: -6px;
+  width: 27px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #182421;
+  background: var(--mint);
+  border-radius: 10px;
+  box-shadow: 0 0 3px #111;
+}
+@container (max-width:320px) {
+  .viewHead {
+    gap: 0;
+    padding: 0;
+  }
+  .viewHead .vZoom {
+    display: none;
+  }
+  .viewHead button {
+    min-width: 20px;
+    padding: 0 3px;
+  }
+}
+@container (max-width:220px) {
+  .viewHead .viewNumber {
+    display: none;
+  }
+  .viewHead [data-pane-action='compare'] {
+    width: 40px;
+  }
+}
+@media (max-width: 960px) {
+  #viewControls [data-pane-action='fitAll'] {
+    display: none;
+  }
+  #tabbar:has(#viewControls:not([hidden])) #tabs {
+    max-width: none;
+    flex: 1;
+  }
+  #tabbar:has(#viewControls:not([hidden])) #recover:not(.attention) {
+    display: none;
+  }
+}
+.viewPortion {
+  position: absolute;
+  border: 1.5px solid #a6ffda;
+  box-shadow:
+    0 0 0 1px #143326cc,
+    0 0 0 300vmax #0004;
+  pointer-events: none;
+}
+.viewCopy.navigate,
+.viewCopy.navigate:active {
+  cursor: crosshair;
+}
+.viewNotice.delta {
+  inset: auto auto 10px 10px;
+  color: #e4ebe8;
+  background: #11151aeb;
+  border-radius: 4px;
+  pointer-events: none;
+  max-width: calc(100% - 22px);
+  font-size: 11px;
+}

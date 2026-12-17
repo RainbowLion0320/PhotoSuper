@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>PhotoSuper · Photoshop 往返验收</title>
+<style>__STYLES__</style></head>
+<body>
+<header><div class="inner bar"><strong id="brand">PhotoSuper</strong><span class="rule"></span><span>Photoshop 往返验收</span><span class="privacy"><i></i>本机离线检查</span></div></header>
+<main class="inner">
+<div id="welcome">
+  <section class="opening">
+    <div><div class="overline">PSD / PSB / TIFF / PDF　·　桌面实测</div><h1>检查分层文件能否<br>在 Photoshop 里继续编辑</h1>
+    <p>使用随附的合成测试稿。对照保存前后的图层、通道和可见像素。所有处理在这台电脑上完成。</p></div>
+    <button type="button" id="choose"><span class="folder"></span><b>选择本次结果文件夹</b><span>output 里的 run-… 文件夹</span></button>
+  </section>
+  <ol class="flow">
+    <li><span>01</span><b>运行 Photoshop 测试</b><p>先解压测试包。在桌面 Photoshop 选「文件 → 脚本 → 浏览」，打开 <code>Run.jsx</code>。</p></li>
+    <li><span>02</span><b>读取实机结果</b><p>回到本页，选择脚本提示的 <code>run-…</code> 文件夹。浏览器可能会显示“上传”确认，文件只在本页读取。</p></li>
+    <li><span>03</span><b>验证反向编辑</b><p>下载并解压返回包，再运行其中的 <code>Run.jsx</code>。用本页读取第二轮结果，核对重新保存的图稿。</p></li>
+  </ol>
+  <p class="footnote">脚本只操作独立副本。若出现字体替换、颜色转换、修复或栅格化提示，请记录提示原文。请保留两轮结果。</p>
+</div>
+<input type="file" webkitdirectory multiple hidden id="files">
+<div id="notice" role="status" hidden></div>
+<div id="report" hidden>
+  <div class="headline">
+    <div><div class="overline" id="phase"></div><h1 id="headline"></h1><p id="host"></p></div>
+    <div class="buttons"><button id="again">换个文件夹</button><button id="save-report">保存 JSON</button><button id="illustrated" title="包含测试预览、差异图和手动记录">导出图文报告</button><button class="primary" id="return" hidden>下载返回包</button></div>
+  </div>
+  <div id="stats"></div>
+  <aside id="next"></aside>
+  <section class="panel"><div class="tools"><div class="tabs">
+    <button data-scope="all" aria-pressed="true">全部</button><button data-scope="failed">未完成</button>
+    <button data-scope="structure">结构差异</button><button data-scope="rounding">16 位取整</button><button data-scope="pixels">像素差异</button>
+    <button data-scope="above">超出 2 色阶</button><button data-scope="manual">需复核</button></div>
+    <input type="search" placeholder="搜索功能或文件名" aria-label="搜索测试稿"></div>
+    <div class="table">
+    <div class="grid labels"><span>测试稿</span><span>重开后再编辑</span><span>结构差异</span><span>像素最大差</span><span>超出 2 色阶</span><span id="output-col">返回稿</span><span></span></div>
+    <div id="rows"></div></div>
+  </section>
+  <p class="footnote">展开任意一行，查看检查步骤、输入文件合成图、Photoshop 预览和放大的差异。仅对有预览的 RGB 或灰度 8 / 16 位稿件比较显示像素，在黑白两种底色上计算 0 到 255 的差值。结构检查另按原始位深比较通道，未测的项目仍需人工复核。图文报告含预览图和手动记录。</p>
+</div>
+</main><pre hidden id="licenses">__NOTICES__</pre>
+<script type="application/json" id="saved-review"></script>
+<script>__CHECK__</script>
+</body></html>

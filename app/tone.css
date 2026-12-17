@@ -1,0 +1,634 @@
+#histogramWindow {
+  position: fixed;
+  top: 98px;
+  right: 12px;
+  z-index: 31;
+  background: var(--ui);
+  border: 1px solid var(--key);
+  border-radius: 8px;
+  box-shadow:
+    0 14px 45px #0008,
+    0 0 0 1px var(--rim);
+  width: min(340px, calc(100vw - 24px));
+  max-height: calc(100vh - 120px);
+  overflow: auto;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+@media (min-width: 950px) {
+  body:has(.tonePanel[open]) #histogramWindow {
+    right: 430px;
+  }
+}
+.histBody {
+  padding: 10px 12px;
+}
+.toneLine {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+.toneLine select {
+  min-width: 0;
+  flex: 1;
+  height: 27px;
+  padding: 2px 6px;
+}
+.toneLine button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+.toneLine label {
+  display: inline-flex;
+  gap: 3px;
+  align-items: center;
+  white-space: nowrap;
+}
+.toneLine input[type='number'] {
+  width: 50px;
+  text-align: right;
+  height: 25px;
+  padding: 3px 4px;
+}
+.toneLine input[type='checkbox'] {
+  margin: 0;
+}
+.toneRamp {
+  height: 8px;
+  background: linear-gradient(90deg, #000, #fff);
+  border-radius: 1px;
+}
+.histBody .toneLine {
+  margin-bottom: 8px;
+}
+.histBody .toneLine select[name='source'] {
+  flex: 1.15;
+}
+.histBody .toneLine select[name='scale'] {
+  flex: 0.66;
+}
+.histBody canvas {
+  width: 100%;
+  display: block;
+  background: #17181a;
+  touch-action: none;
+}
+.histBody > canvas {
+  cursor: crosshair;
+  border: 1px solid var(--rim);
+}
+.histBody .toneRamp {
+  margin-top: 3px;
+}
+.histStats:not([hidden]) {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 15px;
+  row-gap: 5px;
+  margin: 11px 0 8px;
+  font-size: 11.5px;
+}
+.histStats label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--sub);
+  gap: 4px;
+  line-height: 1.4;
+}
+.histStats b {
+  color: var(--fg);
+  font-weight: 500;
+}
+.histRows button {
+  display: grid;
+  grid-template-columns: 32px 1fr;
+  width: 100%;
+  align-items: center;
+  padding: 0 0 5px;
+  font-size: 11px;
+  height: auto;
+}
+.histRange:not([hidden]) {
+  border-top: 1px solid var(--rim);
+  padding-top: 8px;
+  margin: 5px 0;
+}
+.histRange button {
+  color: var(--mint);
+  padding: 0 4px;
+}
+.histRange output {
+  margin-left: auto;
+  font-size: 11px;
+}
+.histStatus {
+  color: var(--sub);
+  font-size: 11px;
+  line-height: 17px;
+}
+#histogramWindow[aria-busy='true'] canvas {
+  opacity: 0.55;
+}
+.tonePanel.liveEditor {
+  width: min(384px, calc(100vw - 24px));
+  font-variant-numeric: tabular-nums;
+  inset: 54px 12px auto auto;
+  max-height: calc(100dvh - 65px);
+}
+.tonePanel .formbody {
+  padding: 12px 16px 9px;
+  gap: 9px;
+}
+.tonePanel .dialog-title {
+  padding: 8px 14px;
+  font-size: 14px;
+}
+.tonePanel .toneLine button {
+  border: 1px solid #45484c;
+  border-radius: 5px;
+  height: 26px;
+  min-width: 29px;
+  padding: 0 6px;
+  font-size: 12px;
+}
+.tonePanel .toneLine button[aria-pressed='true'] {
+  border-color: var(--mint);
+  color: var(--mint);
+  background: #203f38;
+}
+.tonePanel .toneLine button:disabled {
+  opacity: 0.48;
+}
+.tonePanel .toneLine button[hidden],
+.tonePanel .toneLine input[hidden] {
+  display: none;
+}
+.tonePanel .channelTabs {
+  gap: 4px;
+}
+.tonePanel .channelTabs button {
+  height: 26px;
+  font-size: 12px;
+}
+.tonePanel label {
+  font-weight: 400;
+  white-space: nowrap;
+}
+.tonePanel .toneXY input[type='number'] {
+  width: 60px;
+  font-size: 13px;
+}
+.tonePanel .toneXY,
+.tonePanel .autoSettings .toneLine {
+  justify-content: space-between;
+}
+.tonePanel output {
+  font-size: 12px;
+  color: var(--mint);
+}
+.tonePanel .actions {
+  padding: 10px 16px;
+}
+.tonePanel .actions label {
+  display: flex;
+  margin-right: auto;
+  gap: 4px;
+  align-items: center;
+  font-size: 12px;
+}
+.tonePanel .toneHint {
+  color: var(--sub);
+  font-size: 11.5px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.tonePanel .toneHint.issue {
+  color: #ffbd86;
+}
+.tonePanel .tonePick {
+  gap: 5px;
+}
+.tonePanel [data-pick] span {
+  width: 8px;
+  height: 8px;
+  align-self: flex-end;
+  margin: 0 0 5px -5px;
+  background: #0e0e0e;
+  border: 1px solid #b8b8bc;
+  border-radius: 50%;
+}
+.tonePanel [data-pick='bright'] span {
+  background: #fff;
+}
+.tonePanel [data-pick='neutral'] span {
+  background: #888;
+}
+.tonePanel .tonePick button {
+  flex: 1;
+}
+.tonePanel .tonePick [data-auto] {
+  flex: 1.65;
+}
+.tonePanel .autoSettings:not([hidden]) {
+  display: grid;
+  gap: 8px;
+  background: var(--hi);
+  padding: 9px;
+  border-radius: 6px;
+  font-size: 12px;
+}
+.tonePanel .toneMethods {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.toneMethods button {
+  flex: auto;
+  color: var(--mint);
+  background: #222428;
+  border-radius: 4px;
+  padding: 2px 8px;
+  height: 27px;
+  font-size: 12px;
+}
+.tonePanel.sampling::backdrop {
+  cursor: crosshair;
+}
+.tonePanel .tonePlot {
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr);
+  gap: 3px;
+  max-width: min(352px, calc(100dvh - 402px));
+  min-width: 215px;
+  width: 100%;
+  align-self: center;
+}
+.tonePlot .toneRamp:first-child {
+  height: 100%;
+  background: linear-gradient(0deg, #000, #fff);
+}
+.tonePlot .toneRamp:last-child {
+  grid-column: 2;
+}
+#curve {
+  outline-offset: 2px;
+}
+#curve:focus-visible {
+  outline: 1px solid var(--mint);
+}
+.curveTool label {
+  color: var(--sub);
+  margin-right: 5px;
+}
+.levelInputs {
+  padding: 0 7px;
+  line-height: 1.5;
+}
+.levelInputs .hist {
+  height: auto;
+  aspect-ratio: 640/246;
+}
+.levelInputs .levelLabel {
+  color: var(--sub);
+  font-size: 12px;
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+.levelInputs .toneLine {
+  justify-content: space-between;
+  margin: 0 -5px;
+}
+.levelInputs .toneLine + .levelLabel {
+  margin-top: 12px;
+}
+.levelInputs .toneLine input[type='number'] {
+  text-align: center;
+  width: 67px;
+  height: 28px;
+  font-size: 13px;
+}
+.levelInputs .levelBar {
+  height: 23px;
+  position: relative;
+  touch-action: none;
+  cursor: ew-resize;
+}
+.levelInputs .toneRamp {
+  height: 16px;
+}
+.levelInputs button[data-slider] {
+  position: absolute;
+  transform: translateX(-50%);
+  width: 18px;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  height: 18px;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  cursor: ew-resize;
+  color: #080808;
+  touch-action: none;
+}
+.levelInputs button[data-slider]::before {
+  content: '';
+  display: block;
+  width: 14px;
+  height: 13px;
+  background: #b8babf;
+  clip-path: polygon(50% 0, 100% 75%, 100% 100%, 0 100%, 0 75%);
+}
+.levelInputs button[data-slider]::after {
+  content: '';
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 10px;
+  height: 10px;
+  background: currentColor;
+  clip-path: polygon(50% 0, 100% 75%, 100% 100%, 0 100%, 0 75%);
+}
+.levelInputs button[data-slider='4'] {
+  color: #929396;
+}
+.levelInputs button[data-slider='1'],
+.levelInputs button[data-slider='3'] {
+  color: #fff;
+}
+.levelInputs button[data-slider]:is(:hover, :focus)::before {
+  background: var(--mint);
+}
+.tonePanel .toneBottom {
+  color: var(--sub);
+}
+.tonePanel .toneBottom button {
+  border-color: transparent;
+}
+@media (max-height: 760px) {
+  .tonePanel.liveEditor {
+    inset: 12px 12px auto auto;
+    max-height: calc(100dvh - 24px);
+  }
+  .tonePanel .formbody {
+    gap: 6px;
+  }
+  .tonePanel .tonePlot {
+    max-width: clamp(215px, calc(100dvh - 345px), 320px);
+  }
+}
+
+.photoFilterPanel.liveEditor {
+  width: min(366px, calc(100vw - 24px));
+}
+.photoFilterPanel.sampling::backdrop {
+  cursor: crosshair;
+}
+.photoFilterPanel .formbody {
+  gap: 12px;
+}
+.photoFilterPanel .field {
+  grid-template-columns: 44px minmax(0, 1fr);
+}
+.photoFilterPanel .photoChips {
+  padding: 12px;
+  border-radius: 7px;
+  background: var(--ui);
+  border: 1px solid var(--rim);
+}
+.photoChips > div, .photoInput, .photoInput label, .photoFoot, .photoSample {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.photoChips > div + div {
+  margin-top: 9px;
+}
+.photoChips span, .photoInput label {
+  color: var(--sub);
+  font-size: 12px;
+  flex-shrink: 0;
+}
+.photoChips span {
+  width: 34px;
+}
+.photoChips button, .photoInput i {
+  background: var(--dye);
+  box-shadow: inset 0 0 0 1px #ffffff23;
+  border: none;
+  border-radius: 4px;
+}
+.photoChips button {
+  padding: 0;
+  height: 23px;
+  min-width: 0;
+  flex: 1;
+}
+.photoChips button:hover, .photoChips button[aria-pressed=true], .photoChips button:focus-visible {
+  background: var(--dye);
+  outline: 1px solid var(--fg);
+  outline-offset: 2px;
+}
+.photoChips button[aria-pressed=true] {
+  outline: 2px solid var(--mint);
+}
+.photoInput input[type=color] {
+  width: 56px;
+  margin-left: 12px;
+  height: 32px;
+}
+.photoInput input[type=text] {
+  min-width: 68px;
+  flex: 1;
+  font: 13px ui-monospace, Consolas, monospace;
+  letter-spacing: .5px;
+  text-align: center;
+}
+.photoInput input[aria-invalid=true] {
+  outline: 1px solid #ffb16e;
+}
+.photoInput button, .photoSample button, .photoFoot button {
+  height: 29px;
+  font-size: 12px;
+  background: var(--hi);
+  border: 1px solid var(--rim);
+  border-radius: 5px;
+}
+.photoInput button:hover, .photoSample button:hover:not(:disabled), .photoFoot button:hover {
+  border-color: var(--sub);
+}
+.photoInput i {
+  width: 15px;
+  height: 15px;
+}
+.photoSample {
+  border-top: 1px solid var(--rim);
+  padding-top: 13px;
+}
+.photoSample button {
+  flex: 1;
+}
+.photoSample button[aria-pressed=true] {
+  border-color: var(--mint);
+  color: var(--mint);
+  background: #213b36;
+}
+.photoHint {
+  font-size: 12px;
+  color: var(--sub);
+  margin-top: -6px;
+  font-variant-numeric: tabular-nums;
+}
+.photoHint.invalid {
+  color: #ffbd89;
+}
+.photoFoot label {
+  margin-right: auto;
+}
+@media(max-width:420px) {
+  .photoChips > div, .photoInput, .photoInput label { gap: 5px; }
+  .photoInput input[type=color] { margin-left: 3px; width: 39px; }
+  .photoInput button { padding: 0 5px; }
+  .photoChips span { width: 28px; }
+}
+
+.balancePanel.liveEditor {
+  width: min(378px, calc(100vw - 24px));
+}
+.balancePanel .formbody {
+  gap: 15px;
+}
+.balanceZones {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-radius: 6px;
+  border: 1px solid var(--rim);
+  padding: 3px;
+  background: var(--ui);
+  gap: 2px;
+}
+.balanceZones button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 0;
+  min-height: 53px;
+  border-radius: 4px;
+}
+.balanceZones strong {
+  font-size: 12px;
+  font-weight: 500;
+}
+.balanceZones small {
+  font: 11px/1.2 ui-monospace, Consolas, monospace;
+  white-space: pre;
+  letter-spacing: -.25px;
+  color: var(--sub);
+}
+.balanceZones button[aria-pressed=true] {
+  background: #203d37;
+  box-shadow: inset 0 0 0 1px #418c7a;
+}
+.balanceZones button[aria-pressed=true] :is(strong,small) {
+  color: var(--mint);
+}
+.balanceStrip, .balanceFoot {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+}
+.balanceStrip div {
+  display: grid;
+  flex-shrink: 0;
+  color: var(--sub);
+  font-size: 11px;
+  line-height: 18px;
+}
+.balanceStrip canvas {
+  min-width: 0;
+  flex: 1;
+  height: 36px;
+  image-rendering: pixelated;
+  cursor: pointer;
+  border: 1px solid var(--rim);
+  border-radius: 4px;
+}
+.balanceAxes {
+  display: grid;
+  gap: 11px;
+}
+.balanceAxis {
+  display: grid;
+  align-items: center;
+  gap: 7px;
+  grid-template-columns: 25px minmax(55px,1fr) 24px 56px;
+  text-align: center;
+  font-size: 12px;
+}
+.balanceAxis input[type=number] {
+  min-width: 0;
+  padding: 0 3px;
+  height: 28px;
+  text-align: center;
+}
+.balanceAxis input:invalid {
+  outline: 1px solid #f9a573;
+}
+.balanceAxis input[type=range] {
+  appearance: none;
+  width: 100%;
+  height: 26px;
+  margin: 0;
+  background: linear-gradient(var(--sub),var(--sub)) center/1px 19px no-repeat,
+    linear-gradient(90deg, var(--low), #85868b, var(--high)) center/100% 7px no-repeat;
+  cursor: ew-resize;
+}
+.balanceAxis input[type=range]::-webkit-slider-thumb {
+  appearance: none;
+  background: #f0f2f6;
+  width: 12px;
+  height: 16px;
+  border-radius: 3px;
+  box-shadow: 0 1px 3px #0008;
+  border: 1px solid #121418;
+}
+.balanceAxis input[type=range]::-moz-range-thumb {
+  background: #f0f2f6;
+  width: 12px;
+  height: 16px;
+  border-radius: 3px;
+  border: 1px solid #121418;
+}
+.balanceHelp {
+  font-size: 12px;
+  color: var(--sub);
+  line-height: 1.45;
+}
+.balanceFoot {
+  border-top: 1px solid var(--rim);
+  padding-top: 10px;
+}
+.balanceFoot label {
+  margin-right: auto;
+}
+.balanceFoot button {
+  background: var(--hi);
+  border: 1px solid var(--rim);
+  border-radius: 5px;
+  height: 28px;
+  font-size: 12px;
+}
+.balanceFoot button:hover, .balanceZones button:hover:not([aria-pressed=true]) {
+  background: var(--rim);
+}
+@media(max-width:390px) {
+  .balanceZones small { font-size: 10px; letter-spacing: -.6px; }
+  .balanceFoot { gap: 4px; }
+  .balanceFoot button { padding: 0 5px; }
+}

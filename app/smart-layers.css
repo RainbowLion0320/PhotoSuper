@@ -1,0 +1,219 @@
+#modal:has(.splitObject) {
+  width: 890px;
+}
+#modal:has(.splitObject) .formbody {
+  padding: 0;
+}
+.splitObject {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(276px, 32%);
+}
+.soProof {
+  background: #1f2023;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+.soHead,
+.soCompare,
+.soOptions label,
+.soTree [role='listitem'],
+.soNotice {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.soHead svg,
+.soTree svg {
+  flex: none;
+  color: var(--mint);
+}
+.soHead span,
+.soOptions small {
+  font-size: 12px;
+  color: var(--sub);
+}
+.soHead span {
+  margin-left: auto;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.soHead strong,
+.soTree span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.soView {
+  display: grid;
+  place-items: center;
+  min-height: clamp(240px, 38vh, 410px);
+  flex: 1;
+  background: var(--key);
+  border-radius: 6px;
+  container-type: size;
+  overflow: hidden;
+}
+.soPages {
+  position: relative;
+  width: min(100cqw, calc(100cqh * var(--so-aspect)));
+  background: repeating-conic-gradient(#494b4f 0% 25%, #5b5d62 0% 50%) 0 0 / 16px 16px;
+}
+.soPages canvas,
+.soPages input {
+  position: absolute;
+  display: block;
+  inset: 0;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+}
+.soPages input {
+  opacity: 0;
+  cursor: ew-resize;
+  touch-action: none;
+}
+.soPages:focus-within {
+  outline: 2px solid var(--mint);
+  outline-offset: -2px;
+}
+.soBefore {
+  clip-path: inset(0 calc(100% - var(--cut)) 0 0);
+}
+.soAfter {
+  clip-path: inset(0 0 0 var(--cut));
+}
+.soRule {
+  position: absolute;
+  inset: 0 auto 0 var(--cut);
+  width: 1px;
+  background: #fff;
+  color: var(--key);
+  box-shadow: 0 0 2px #0009;
+}
+.soRule svg {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  box-sizing: content-box;
+  padding: 6px;
+  background: #fafafa;
+  box-shadow: 0 1px 6px #0006;
+}
+.soCompare {
+  gap: 2px;
+  align-self: center;
+  padding: 3px;
+  background: #151618;
+  border-radius: 7px;
+}
+.soCompare button {
+  font-size: 12px;
+  padding: 0 14px;
+  height: 28px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--sub);
+}
+.soCompare button:hover,
+.soCompare button[aria-pressed='true'] {
+  color: var(--fg);
+  background: #3d4044;
+}
+.soCompare button[aria-pressed='true'] svg {
+  color: var(--mint);
+}
+.soOptions {
+  min-width: 0;
+  padding: 19px;
+  border-left: 1px solid var(--rim);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.soOptions label {
+  align-items: flex-start;
+  cursor: pointer;
+}
+.soOptions input {
+  margin: 4px 0 0;
+  accent-color: var(--mint);
+}
+.soOptions label:has(input:checked) span {
+  color: var(--mint);
+}
+.soOptions small {
+  display: block;
+  margin-top: 1px;
+}
+.soKeep {
+  border-block: 1px solid var(--rim);
+  padding: 12px 0;
+}
+.soKeep small {
+  margin-left: 22px;
+}
+.soNotice,
+.soOptions .soCaution {
+  color: #ffd295;
+}
+.soNotice {
+  align-items: flex-start;
+  font-size: 12px;
+}
+.soNotice svg {
+  flex: none;
+  margin-top: 2px;
+}
+.soCount {
+  font-weight: 550;
+  line-height: 1.45;
+}
+.soTree {
+  max-height: 166px;
+  background: #1d1e20;
+  border-radius: 6px;
+  overflow: auto;
+}
+.soTree [role='listitem'] {
+  padding: 6px 9px;
+  border-bottom: 1px solid #303135;
+  font-size: 12px;
+}
+.soTree [role='listitem']:last-child {
+  border-bottom: none;
+}
+.soTree [role='listitem'] small {
+  margin-left: auto;
+  white-space: nowrap;
+  font-size: 11px;
+}
+@media (max-width: 715px) {
+  .splitObject {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .soView {
+    min-height: clamp(160px, 28vh, 280px);
+  }
+  .soProof {
+    gap: 10px;
+    padding: 12px;
+  }
+  .soOptions {
+    border-left: none;
+    padding: 14px 18px;
+    gap: 7px;
+  }
+  .soTree {
+    max-height: 110px;
+  }
+  .soCompare button {
+    padding: 0 9px;
+  }
+}

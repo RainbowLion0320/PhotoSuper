@@ -1,0 +1,540 @@
+.fxChildren {
+  display: flex;
+  flex-direction: column;
+  padding: 3px 5px 6px calc(26px + var(--offset));
+  background: #222326;
+  border-bottom: 1px solid var(--rim);
+  color: #c7c9ce;
+}
+.fxChildren > div {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.fxChildren button {
+  min-height: 22px;
+  height: 22px;
+  font-size: 12px;
+  padding: 2px 5px;
+}
+.fxChildren button + button {
+  justify-content: flex-start;
+  flex: 1;
+}
+.fxChildren .fxChild {
+  padding-left: 15px;
+}
+.fxChildren .off {
+  color: #87898d;
+}
+.layer .fxFold {
+  padding: 0 2px;
+  min-width: 18px;
+}
+.fxPanel.liveEditor {
+  width: min(622px, calc(100vw - 24px));
+  max-height: calc(100dvh - 32px);
+  inset: min(66px, 4vh) 16px auto auto;
+  --fx-width: 154px;
+}
+.fxPanel .dialog-title {
+  justify-content: flex-start;
+  gap: 12px;
+}
+.fxPanel .dialog-title small {
+  color: var(--sub);
+  font-size: 12px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  flex: 1;
+  font-weight: 400;
+}
+.fxPanel .formbody {
+  padding: 12px 15px;
+  gap: 10px;
+}
+.fxPanel .effects {
+  height: min(500px, calc(100dvh - 235px));
+  min-height: 215px;
+  grid-template-columns: var(--fx-width) minmax(0, 1fr);
+  gap: 15px;
+}
+.fxPanel .effects > aside,
+.fxBody {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.fxPanel .effects > aside {
+  border-right: 1px solid var(--rim);
+  padding-right: 9px;
+}
+.fxPanel .effects nav {
+  align-items: stretch;
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+  display: flex;
+  padding: 6px 0;
+  gap: 1px;
+  border: 0;
+}
+.fxTabsHead {
+  display: grid;
+  gap: 2px;
+  border-bottom: 1px solid var(--rim);
+  padding-bottom: 7px;
+}
+.fxTabsHead button {
+  justify-content: flex-start;
+  color: #dddfe4;
+}
+.fxPanel .fxRow {
+  padding: 1px 6px;
+  min-height: 32px;
+  gap: 5px;
+}
+.fxRow:hover {
+  background: #34363a;
+}
+.fxRow.selected,
+.fxRow.selected:hover {
+  background: #3b4f4b;
+  color: #b8f7df;
+}
+.fxRow input {
+  margin: 0;
+}
+.fxRow button {
+  height: 27px;
+  white-space: nowrap;
+}
+.fxRow button.fxAdd {
+  flex: 0 0 18px;
+  justify-content: center;
+  color: #b9c2c4;
+}
+.fxRow[draggable='true'] button[data-tab] {
+  cursor: grab;
+}
+.fxRow button[data-tab]:hover {
+  background: none;
+}
+.fxRow.drag {
+  outline: 1px solid var(--mint);
+}
+.fxPanel .effectTitle,
+.fxManage,
+.fxFooter,
+.fxParamRow,
+.fxCoordinates,
+.fxCurveTop,
+.fxShelfBar,
+.fxShelfActions,
+.fxShelfInfo,
+.fxShelfBottom {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.fxPanel .effectTitle {
+  margin-bottom: 0;
+  height: 36px;
+  gap: 18px;
+  border-bottom: 1px solid var(--rim);
+  padding: 0 0 8px;
+}
+.fxPanel .effectTitle b {
+  font-size: 15px;
+}
+.fxPanel .effectTitle > span,
+.fxFooter > span,
+.fxShelfActions > span,
+.fxShelfBottom small {
+  flex: 1;
+}
+.fxPanel .settings {
+  overflow: auto;
+  padding: 4px 10px 12px 0;
+  min-height: 0;
+  scrollbar-width: thin;
+  gap: 0;
+}
+.fxPanel .settings * {
+  flex-shrink: 0;
+}
+.fxPanel .settings .field,
+.fxPanel .settings .property {
+  display: grid;
+  align-items: center;
+}
+.fxPanel .settings .field {
+  grid-template-columns: 74px minmax(0, 1fr);
+  gap: 8px;
+}
+.fxPanel .settings .property {
+  grid-template-columns: 74px minmax(46px, 1fr) 58px 16px;
+  gap: 8px;
+}
+.fxBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 11px 0 14px;
+  font-size: 12px;
+}
+.fxBlock + .fxBlock {
+  border-top: 1px solid var(--rim);
+}
+.fxBlock h4 {
+  color: #e2e6ec;
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+.fxPanel .settings input[type='color'] {
+  height: 25px;
+  width: 51px;
+  min-width: 42px;
+  cursor: pointer;
+}
+.fxPanel .settings details[open] > * {
+  margin-bottom: 7px;
+}
+.fxPanel .settings details summary {
+  color: var(--sub);
+  cursor: pointer;
+}
+.fxParamRow > span {
+  width: 74px;
+}
+.fxParamRow > select {
+  flex: 1;
+  min-width: 0;
+}
+.fxParamRow label,
+.fxFooter label,
+.fxCoordinates label,
+.fxShelfBottom label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.fxTint span {
+  position: absolute;
+  clip-path: inset(50%);
+  height: 1px;
+  width: 1px;
+  overflow: hidden;
+}
+.fxPanel .fxDirection {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.fxDirection > div {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+.fxPanel .settings .fxDirection .property {
+  grid-template-columns: 28px minmax(48px, 1fr) 58px 16px;
+}
+.fxDirection > div > label + label {
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--sub);
+}
+.fxDirection button {
+  width: 46px;
+  height: 46px;
+  margin: 0 0 0 0;
+  border-radius: 50%;
+  border: 1px solid #696c70;
+  background:
+    linear-gradient(90deg, transparent 49%, #42444a 49%, #42444a 51%, transparent 51%),
+    linear-gradient(transparent 49%, #42444a 49%, #42444a 51%, transparent 51%), #191a1d;
+  cursor: crosshair;
+  position: relative;
+  touch-action: none;
+}
+.fxDirection i {
+  position: absolute;
+  left: 50%;
+  top: calc(50% - 1px);
+  height: 2px;
+  width: 45%;
+  background: var(--mint);
+  transform-origin: 0 50%;
+  transform: rotate(var(--deg));
+}
+.fxDirection i:after {
+  content: '';
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  right: 0;
+  top: -2px;
+  background: inherit;
+  border-radius: 50%;
+}
+.fxParamRow .fxContour {
+  height: 46px;
+  gap: 5px;
+  border: 1px solid #45464b;
+  background: #202124;
+  flex: 1;
+  min-width: 0;
+  padding: 3px 5px;
+}
+.fxParamRow .fxContour span,
+.fxShelfInfo > * {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  min-width: 0;
+}
+.fxParamRow .fxContour span {
+  flex: 1;
+}
+.fxParamRow .fxContour canvas,
+.fxParamRow .fxSwatch {
+  width: 38px;
+  height: 38px;
+  cursor: pointer;
+}
+.fxPanel [data-open-ramp] {
+  display: flex;
+  gap: 6px;
+  padding: 2px 4px;
+  overflow: hidden;
+  border: 1px solid #414249;
+}
+.fxPanel [data-open-ramp] canvas {
+  width: calc(100% - 22px);
+  height: 20px;
+  aspect-ratio: auto;
+  cursor: pointer;
+}
+.fxManage {
+  border-top: 1px solid var(--rim);
+  gap: 3px;
+  justify-content: space-between;
+  padding-top: 7px;
+}
+.fxManage button {
+  padding: 0 6px;
+}
+.fxFooter {
+  border-top: 1px solid var(--rim);
+  padding-top: 8px;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.fxFooter button,
+.fxShelfActions button {
+  font-size: 12px;
+}
+.fxPanel .actions,
+.fxLibrary .actions {
+  padding: 9px 16px;
+}
+.fxCurve.liveEditor {
+  width: min(362px, 95vw);
+  inset: 10vh auto auto max(20px, calc(100vw - 1014px));
+}
+.fxCurve .formbody {
+  gap: 11px;
+}
+.fxCurveTop > * {
+  min-width: 0;
+  flex: 1;
+}
+.fxCoordinates {
+  gap: 8px;
+  justify-content: space-between;
+}
+.fxCoordinates input[type='number'] {
+  width: 51px;
+  padding: 2px;
+}
+.fxCurve small,
+.fxShelfInfo > span,
+.fxShelfBottom small {
+  color: var(--sub);
+}
+.fxLibrary.liveEditor {
+  width: min(560px, 96vw);
+  inset: min(80px, 6vh) 24px auto auto;
+  max-height: calc(100dvh - 66px);
+}
+.fxShelfBar > * {
+  min-width: 0;
+  flex: 1;
+}
+.fxShelfBar button {
+  flex: none;
+}
+.fxLibraryGrid {
+  min-height: 116px;
+  height: min(384px, calc(100dvh - 350px));
+  overflow: auto;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-rows: max-content;
+  gap: 9px;
+  padding: 3px;
+}
+.fxLibraryGrid button {
+  flex-flow: column;
+  gap: 5px;
+  max-width: 100%;
+  height: auto;
+  border: 1px solid var(--rim);
+  padding: 5px;
+  border-radius: 6px;
+  font-size: 12px;
+  color: #c8cbd2;
+  background: #202125;
+}
+.fxLibraryGrid button:hover {
+  border-color: #69887b;
+}
+.fxLibraryGrid button[aria-pressed='true'] {
+  border-color: var(--mint);
+  color: var(--mint);
+  background: #33413c;
+}
+.fxLibraryGrid button canvas {
+  aspect-ratio: 180/132;
+  cursor: pointer;
+  border: 0;
+  border-radius: 3px;
+  background: #34373b;
+}
+.fxLibraryGrid button.invalid canvas {
+  background: repeating-linear-gradient(45deg, #333 0 3px, #463634 3px 6px);
+}
+.fxLibraryGrid button span {
+  display: block;
+  width: 100%;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.fxNoStyles {
+  grid-column: 1/-1;
+  text-align: center;
+  padding: 35px;
+  color: var(--sub);
+}
+.fxShelfInfo {
+  min-height: 22px;
+  font-size: 12px;
+}
+.fxShelfInfo b {
+  max-width: 48%;
+}
+.fxShelfActions,
+.fxShelfBottom {
+  flex-wrap: wrap;
+}
+.fxShelfBottom {
+  border-top: 1px solid var(--rim);
+  padding-top: 10px;
+}
+.fxShelfBottom small {
+  text-align: right;
+}
+@media (max-width: 580px) {
+  .fxPanel.liveEditor {
+    --fx-width: 122px;
+    inset: 12px 8px auto auto;
+  }
+  .fxPanel .effects {
+    gap: 8px;
+  }
+  .fxPanel .formbody {
+    padding: 9px;
+  }
+  .fxPanel .effects > aside {
+    padding-right: 3px;
+  }
+  .fxPanel .fxRow {
+    padding: 1px 3px;
+    gap: 3px;
+  }
+  .fxParamRow {
+    flex-wrap: wrap;
+  }
+  .fxLibraryGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .fxLibrary.liveEditor {
+    right: 5px;
+  }
+  .fxPanel .settings .field {
+    grid-template-columns: 52px minmax(80px, 1fr);
+  }
+  .fxPanel .settings .property {
+    grid-template-columns: 52px minmax(16px, 1fr) 54px 12px;
+    gap: 4px;
+  }
+  .fxPanel .settings .fxDirection .property {
+    grid-template-columns: 28px minmax(14px, 1fr) 45px 10px;
+  }
+  .fxPanel .settings {
+    padding-right: 2px;
+  }
+  .fxPanel .fxTint input {
+    min-width: 32px;
+    width: 32px;
+  }
+  .fxPanel .fxFooter {
+    gap: 5px;
+  }
+  .fxPanel .fxManage {
+    gap: 1px;
+  }
+  .fxPanel .fxManage button {
+    padding: 0 4px;
+  }
+  .fxPanel .settings .fxParamRow > span {
+    width: 52px;
+  }
+}
+@media (max-width: 410px) {
+  .fxPanel .effects {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+  }
+  .fxPanel .effects nav {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    max-height: 104px;
+  }
+  .fxPanel .effects aside {
+    border: 0;
+  }
+  .fxPanel .fxTabsHead {
+    grid-template-columns: 1fr 1fr;
+  }
+  .fxPanel .fxManage {
+    justify-content: flex-start;
+    gap: 10px;
+  }
+  .fxPanel .settings {
+    max-height: calc(100dvh - 420px);
+  }
+  .fxLibraryGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

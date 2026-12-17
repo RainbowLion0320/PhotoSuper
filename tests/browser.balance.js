@@ -1,0 +1,101 @@
+async page=>{
+ // node cli/index.js new --width 600 --height 380 --depth 16 --background "#c3b198" -o output/playwright/photo-patch.psd
+ // node tests/color-balance.js output/color-balance, then tests/photoshop-reopen.jsx
+ const host='output/color-balance/returned/'
+ page.setDefaultTimeout(10000)
+ const root='output/playwright/'
+ const errors=[]
+ page.on('pageerror',e=>errors.push(e.message))
+ const check=(ok,msg)=>{if(!ok)throw Error(msg+' '+errors.join(' '))}
+ const q=s=>page.locator(s),click=s=>q(s).click(),key=s=>page.keyboard.press(s)
+ const panel=q('.balancePanel')
+ const pick=s=>panel.locator(s),field=name=>pick('[name='+name+']')
+ const num=name=>pick('[data-for='+name+']'),set=(name,v)=>num(name).fill(''+v),val=async name=>+(await num(name).inputValue())
+ const choose=id=>pick('[data-zone='+id+']').click()
+ const current=()=>pick('[data-zone][aria-pressed=true]').getAttribute('data-zone')
+ const changed=()=>pick('.balanceStrip canvas').evaluate(c=>{const a=c.getContext('2d').getImageData(0,0,256,2).data; return a.slice(0,1024).some((v,i)=>v!==a[i+1024])})
+ const button=async id=>pick('[data-'+id+']').click()
+ const commit=async()=>{await button('commit');await panel.waitFor({state:'hidden'})}
+ const load=async (name,dir=root)=>{await q('#files').setInputFiles(dir+name+'.psd');await q('.tab.active:has-text("'+name+'.psd")').waitFor()}
+ const edit=async()=>{await click('[data-menu=图层]');await click('#menu [data-action=editAdjustment]');await panel.waitFor()}
+ const save=async name=>{
+   const d=page.waitForEvent('download')
+   await click('header [data-action=save]')
+   if(await q('#modal[open]').count())await q('#modal .primary').filter({hasText:'继续保存'}).click()
+   await(await d).saveAs(root+name+'.psd')
+ }
+ await page.goto("http://127.0.0.1:4317/")
+ await q('.layer.active').waitFor()
+ await load('photo-patch')
+ const n=await q('.layer').count()
+ await key('Control+b')
+ await panel.waitFor()
+ check(await current()==='midtones'&&!await changed(),'zero mids')
+ await set('cyanRed',28)
+ check(await changed(),'reference gradient')
+ await set('magentaGreen',-14)
+ await set('yellowBlue',-5)
+ await choose('shadows')
+ await set('yellowBlue',23)
+ await choose('highlights')
+ await set('cyanRed',-33)
+ await key('Control+z')
+ check(await val('cyanRed')===0,'undo')
+ await key('Control+z')
+ check(await current()==='shadows'&&await val('yellowBlue')===0,'undo across zones')
+ await key('Control+Shift+z')
+ check(await val('yellowBlue')===23,'redo')
+ await key('Control+y')
+ check(await current()==='highlights'&&await val('cyanRed')===-33,'redo zone')
+ await choose('midtones')
+ await set('cyanRed',101)
+ await button('commit')
+ check(await pick('.warn').isVisible()&&await q('.layer').count()===n,'invalid range')
+ await set('cyanRed',28)
+ await field('preserveLuminosity').uncheck()
+ await panel.screenshot({path:root+'balance.png'})
+ await commit()
+ check(await q('.layer').count()===n+1,'one layer')
+ await key('Control+z')
+ check(await q('.layer').count()===n,'document undo')
+ await key('Control+Shift+z')
+ check(await q('.layer').count()===n+1,'document redo')
+ await save('balance-user')
+ await load('balance-user')
+ const select=()=>q('.layer .name').filter({hasText:'色彩平衡'}).first().click()
+ await select()
+ await edit()
+ check(await val('cyanRed')===28&&await val('magentaGreen')===-14&&!await field('preserveLuminosity').isChecked(),'reopen')
+ await button('reset')
+ check(!await changed(),'all zones reset')
+ await key('Escape')
+ await panel.waitFor({state:'hidden'})
+ for(const name of ['lab16','cmyk8','rgb32']){
+   await load('balance-'+name+'-3',host)
+   await select()
+   await edit()
+   const lab=name==='lab16'
+   check(await pick('.balanceAxis').count()===(lab?2:3),'axis count '+name)
+   check(await val('magentaGreen')===-15&&await val('yellowBlue')===-12,'values '+name)
+   check(await changed(),'gradient '+name)
+   const area=await pick('canvas').boundingBox()
+   await page.mouse.click(area.x+area.width*.1,area.y+8)
+   check(await current()==='shadows','click reference')
+   await button('reset-zone')
+   check(await val('magentaGreen')===0,'reset one')
+   await choose('midtones')
+   check(await val('magentaGreen')===-15,'keep midtones')
+   if(lab){
+     check(!await field('preserveLuminosity').count()&&!await field('cyanRed').count(),'lab')
+     await page.setViewportSize({width:360,height:700})
+     check(await panel.evaluate(e=>e.scrollWidth<=e.clientWidth+1),'narrow')
+     await panel.screenshot({path:root+'balance-lab.png'})
+     await page.setViewportSize({width:1440,height:930})
+   }
+   await set('magentaGreen',17)
+   await commit()
+   await save('balance-'+name)
+ }
+ check(!errors.length,errors.join(','))
+ return {edited:4}
+}

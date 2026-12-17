@@ -1,0 +1,258 @@
+#modal:has(.photoPanel) {
+  width: min(1216px, 96vw);
+}
+.photoPanel {
+  display: grid;
+  grid-template-columns: clamp(158px, 17vw, 215px) minmax(0, 1fr) 264px;
+  gap: 16px;
+  min-height: min(57vh, 588px);
+  max-height: max(415px, calc(94vh - 176px));
+}
+.photoPanel [hidden] {
+  display: none !important;
+}
+.photoSource,
+.photoSettings,
+.photoViewer,
+.photoPairs,
+.photoProgress {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  min-height: 0;
+}
+.photoRow,
+.pairStatus {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.photoPanel .photoRow button,
+.photoPanel .pairStatus button,
+.photoPanel [data-photo='points'] {
+  font-size: 12px;
+  min-height: 26px;
+}
+.photoRow > b,
+.photoRow > span:first-child,
+.pairStatus > span,
+.photoRow > select {
+  margin-right: auto;
+}
+.photoList {
+  flex: 1;
+  overflow: auto;
+  border: 1px solid var(--rim);
+  background: #1d1e22;
+  padding: 3px;
+  border-radius: 5px;
+}
+.photoList label {
+  display: grid;
+  grid-template-columns: auto 46px minmax(0, 1fr);
+  gap: 7px;
+  padding: 7px 4px;
+  align-items: center;
+  border-radius: 3px;
+  border-left: 2px solid transparent;
+  cursor: pointer;
+}
+.photoList label:has(:checked) {
+  background: #30353a;
+  border-left-color: var(--layer-ink);
+}
+.photoList label:hover {
+  background: #3a4045;
+}
+.photoList label + label {
+  margin-top: 2px;
+}
+.photoList canvas {
+  width: 46px;
+  height: 38px;
+}
+.photoList span,
+.photoList strong,
+.photoList small {
+  display: block;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+  font-weight: 400;
+}
+.photoList small,
+.photoProgress span + span {
+  color: #b2b8bf;
+}
+.photoView,
+.photoPair > div {
+  position: relative;
+  flex: 1;
+  border-radius: 5px;
+  overflow: hidden;
+  background: #16171a;
+}
+.photoView canvas,
+.photoPair canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+}
+.photoPanel canvas:focus-visible {
+  outline: 1px solid var(--mint);
+  outline-offset: -1px;
+}
+.photoPanel .panning {
+  cursor: grabbing;
+}
+.photoPanel select {
+  min-width: 0;
+  max-width: 100%;
+  text-overflow: ellipsis;
+  height: 29px;
+}
+.photoRow > [data-photo='view'] {
+  width: clamp(106px, 42%, 218px);
+}
+.photoPair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: auto 1fr;
+  gap: 6px;
+  flex: 1;
+  min-height: 0;
+}
+.photoPair canvas {
+  cursor: crosshair;
+}
+.photoPairs {
+  flex: 1;
+}
+.pairStatus {
+  font-size: 12px;
+}
+.photoProgress {
+  gap: 2px;
+  font-size: 12px;
+  min-height: 42px;
+}
+.photoProgress span:first-child {
+  font-weight: 500;
+  color: #e5e9e9;
+}
+.photoRow .attention {
+  color: #ffd29d;
+}
+.photoPanel[aria-busy='true'] [data-photo-status] {
+  color: var(--mint);
+}
+.photoPanel[aria-busy='true'] .photoView {
+  opacity: 0.7;
+}
+.photoSettings {
+  overflow: auto;
+  padding-right: 5px;
+  padding-bottom: 5px;
+  gap: 9px;
+}
+.photoSettings .photoControl {
+  font-weight: 600;
+  padding: 3px 0;
+}
+.photoSettings .photoControl:not(:first-child) {
+  border-top: 1px solid var(--rim);
+  padding-top: 11px;
+}
+.photoSettings [data-align],
+.photoSettings [data-blend],
+.photoSettings [data-local] {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.photoPanel .photoSettings .field {
+  grid-template-columns: 62px minmax(0, 1fr);
+  gap: 8px;
+}
+.photoPanel .photoSettings .field input,
+.photoPanel .photoSettings .field select {
+  height: 28px;
+}
+.photoSettings [data-photo='points'] {
+  justify-self: start;
+}
+@media (max-width: 985px) {
+  .photoPanel {
+    grid-template-columns: 144px minmax(0, 1fr) 229px;
+    gap: 10px;
+  }
+  .photoList label {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .photoList canvas {
+    display: none;
+  }
+}
+@media (max-width: 745px) {
+  .photoPanel {
+    display: flex;
+    flex-direction: column;
+    max-height: none;
+  }
+  .photoSource {
+    height: 168px;
+  }
+  .photoViewer {
+    height: max(390px, 52vh);
+  }
+}
+
+#modal:has(.stackPanel) {
+  width: min(922px, 94vw);
+}
+.stackPanel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 270px;
+  gap: 18px;
+  min-height: min(480px, 60vh);
+}
+.stackPanel .photoRow > strong {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.stackPanel .photoView {
+  min-height: 220px;
+}
+.stackControls,
+.stackControls > [data-stack-mode]:not([hidden]) {
+  display: grid;
+  gap: 10px;
+}
+.stackControls .field > input,
+.stackControls .field > select {
+  min-width: 0;
+}
+.stackControls .note {
+  min-height: 48px;
+}
+.stackPanel .photoSettings,
+.stackControls {
+  align-content: start;
+  min-width: 0;
+}
+.stackControls [hidden] {
+  display: none !important;
+}
+@media (max-width: 685px) {
+  .stackPanel {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

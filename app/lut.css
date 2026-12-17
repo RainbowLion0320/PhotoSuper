@@ -1,0 +1,173 @@
+.lookupPanel.liveEditor {
+  width: min(418px, calc(100vw - 24px));
+}
+.lutBody,
+.lutExport,
+.lutList {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.lutBody {
+  margin-bottom: 9px;
+}
+.lutBody [hidden],
+.lutExport [hidden] {
+  display: none;
+}
+.lutBar,
+.lutMetrics {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+}
+.lutBar select,
+.lutBar .filePrompt {
+  min-width: 0;
+  flex: 1;
+}
+.lutBar .filePrompt {
+  cursor: pointer;
+  text-align: center;
+  padding: 7px 4px;
+  border: 1px dashed #696d72;
+  border-radius: 5px;
+}
+.lutBar .filePrompt input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  overflow: hidden;
+}
+.lutBar .filePrompt:focus-within {
+  outline: 2px solid var(--mint);
+}
+.lutBar button,
+.lutGrid button,
+.lutExport button {
+  background: #383b40;
+  border: 1px solid #474b52;
+  border-radius: 4px;
+  padding: 6px 9px;
+}
+.lutBar button:hover,
+.lutGrid button:hover,
+.lutExport button:hover {
+  background: #454951;
+}
+.lutGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+.lutGrid button {
+  min-width: 0;
+  height: auto;
+  display: grid;
+  gap: 4px;
+  padding: 3px 3px 5px;
+  font-size: 11px;
+  color: #d4d7da;
+  line-height: 1.2;
+}
+.lutGrid button[aria-pressed='true'] {
+  border-color: var(--mint);
+  color: var(--mint);
+  background: #243a37;
+}
+.lookupPanel .lutGrid canvas,
+.lookupPanel [data-strip] canvas {
+  width: 100%;
+  display: block;
+  aspect-ratio: auto;
+  height: auto;
+  border: 0;
+  border-radius: 2px;
+  cursor: inherit;
+}
+.lookupPanel [data-strip] canvas {
+  height: 54px;
+}
+.lutBody [data-details],
+.lutExport small,
+.lutExport [data-status],
+.lutExport [data-reports] {
+  font-size: 12px;
+  line-height: 1.5;
+  color: #b9c1ca;
+  overflow-wrap: anywhere;
+}
+.lutOrder,
+.lutPair,
+.lutChecks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: center;
+  gap: 10px;
+}
+.lutChecks {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.lutBody .lutOrder .field,
+.lutExport .lutPair .field {
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 7px;
+}
+.lutBody .field select,
+.lutPair input,
+.lutPair select,
+.lutBody .field input {
+  width: 100%;
+  min-width: 0;
+}
+.lutBody [data-read]:has(label:not([hidden])) {
+  display: grid;
+  gap: 8px;
+}
+.lutBody [data-read]:not(:has(label:not([hidden]))),
+.lutBody [data-strip]:empty {
+  display: none;
+}
+#modal:has(.lutExport) {
+  width: min(500px, 96vw);
+}
+.lutExport summary {
+  cursor: pointer;
+}
+.lutList {
+  margin: 10px;
+  max-height: 126px;
+  overflow: auto;
+}
+.lutMetrics {
+  font-variant-numeric: tabular-nums;
+  line-height: 1.85;
+}
+.lutMetrics b {
+  font-weight: 500;
+  color: #e5e6e9;
+}
+@media (max-height: 770px) {
+  .lookupPanel.liveEditor {
+    inset: 22px 12px auto auto;
+    max-height: calc(100dvh - 44px);
+  }
+  .lutGrid {
+    max-height: 148px;
+    overflow: auto;
+  }
+}
+@media (max-width: 450px) {
+  .lutOrder,
+  .lutPair {
+    grid-template-columns: 1fr;
+  }
+  .lutGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    max-height: 170px;
+    overflow: auto;
+  }
+}

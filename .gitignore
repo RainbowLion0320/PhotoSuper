@@ -1,0 +1,13 @@
+.DS_Store
+._*
+node_modules/
+build/
+dist/
+output/
+.playwright-cli/
+*.log
+.env*
+.venv/
+__pycache__/
+validation/photoshop/PhotoSuper.html
+validation/photoshop/Review.html

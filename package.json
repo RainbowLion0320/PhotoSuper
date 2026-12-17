@@ -1,0 +1,67 @@
+{
+  "name": "photosuper",
+  "version": "0.1.0",
+  "description": "Local layered PSD editor with a shared CLI and MCP interface",
+  "type": "module",
+  "imports": {
+    "#jpeg-bundle": {
+      "browser": "./app/jpeg-bundle.js",
+      "default": "./cli/jpeg-bundle.js"
+    },
+    "#color-bundle": {
+      "browser": "./app/color-bundle.js",
+      "default": "./cli/color-bundle.js"
+    },
+    "#pdf-reader": {
+      "browser": "./app/pdf-reader.js",
+      "default": "./cli/pdf-reader.js"
+    },
+    "#exr-block": {
+      "browser": "./app/exr-block.js",
+      "default": "./cli/exr-block.js"
+    },
+    "#tiff-order": {
+      "browser": "./app/tiff-order.js",
+      "default": "./cli/tiff-order.js"
+    }
+  },
+  "license": "MIT",
+  "bin": {
+    "photosuper": "cli/index.js"
+  },
+  "scripts": {
+    "build": "node scripts/build.js",
+    "test": "node --test tests/*.test.js",
+    "cli": "node cli/index.js",
+    "photoshop-kit": "npm run build && node scripts/build-interop.js",
+    "start": "node scripts/dev.js",
+    "mac": "npm run build && bash mac/build.sh",
+    "win": "npm run win:portable && node windows/setup/build.js",
+    "win:portable": "npm run build && node windows/build.js",
+    "win:verify-msi": "powershell.exe -NoLogo -NonInteractive -NoProfile -File windows/setup/verify.ps1",
+    "release:files": "node scripts/release-files.js",
+    "win:smoke": "node windows/smoke.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@embedpdf/pdfium": "2.15.1",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@napi-rs/canvas": "^1.2.1",
+    "@noble/hashes": "2.0.1",
+    "ag-psd": "^34.2.6",
+    "esbuild": "^0.28.2",
+    "fflate": "0.8.2",
+    "flashraw": "0.7.0",
+    "gifenc": "1.0.3",
+    "hash-wasm": "4.12.0",
+    "image-size": "^2.3.0",
+    "lucide": "^1.91.0",
+    "mediabunny": "1.66.7",
+    "omggif": "1.0.10",
+    "pako": "^2.1.0",
+    "saxes": "6.0.0",
+    "zod": "^4.6.7"
+  }
+}

@@ -1,0 +1,18 @@
+--- a/crates/psd/src/tiff/transcode.rs
++++ b/crates/psd/src/tiff/transcode.rs
+@@ -1083,5 +1083,5 @@
+         for _ in 0..n {
+             let before = self.out.len();
+-            self.key()?;
++            let signature = self.key()?;
+             let key = self.key()?;
+             self.u8()?;
+@@ -1092,4 +1092,8 @@
+                 // mdyn (dynamic metadata) is one u32.
+                 b"mdyn" => t.u32s_to_end(),
++                // PhotoSuper: Elements stores this private item outside the
++                // 8BIM namespace. Retain the exact eight bytes without
++                // inferring an undocumented payload layout.
++                b"LABp" if &signature == b"8ELE" && t.remaining() == 8 => t.rest(),
+                 _ if same => Ok(()),
+                 _ if t.descriptor_shaped() => Ok(()),

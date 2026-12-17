@@ -1,0 +1,76 @@
+async page=>{
+ const q=s=>page.locator(s),click=s=>q(s).click(),snap=s=>page.screenshot({path:'output/playwright/'+s+'.png'})
+ const press=k=>page.keyboard.press(k),assert=(c,s)=>{if(!c)throw Error(s)}
+ const errors=[]
+ page.on('pageerror',e=>errors.push(e.message))
+ page.setDefaultTimeout(9600)
+ await page.setViewportSize({width:1440,height:900})
+ await page.goto('http://127.0.0.1:4317/')
+ await q('#files').setInputFiles('output/playwright/face-pair.psd')
+ await page.waitForFunction(()=>document.title.includes('face-pair'))
+ const open=async()=>{
+   await press('Control+Shift+x')
+   await q('.liquidPanel canvas').waitFor()
+   await press('a')
+   await q('.faceActive').waitFor()
+   assert(await q('.faceActive option').count()===2,'two people')
+ }
+ const set=async(k,v)=>{
+   const ctrl=q('.faceActive [data-face-value='+k+']')
+   await ctrl.fill(v+'')
+   await ctrl.blur()
+ }
+ const get=k=>q('.faceActive [data-face-value='+k+']').inputValue()
+ const act=k=>click('.facePanel [data-face='+k+']')
+ const end=async name=>{
+   await click('.liquidPanel [data-commit]')
+   await q('.liquidPanel').waitFor({state:'detached'})
+   const [d]=await Promise.all([page.waitForEvent('download'),click('header [data-action=save]')])
+   await d.saveAs('output/playwright/'+name+'.psd')
+ }
+ await open()
+ await q('.facePanel [name=portrait]').selectOption('1')
+ await act('focus')
+ await act('left')
+ await set('eyeSize',52)
+ await act('right')
+ assert(await get('eyeSize')==='0','independent eye controls')
+ await act('left')
+ assert(await get('eyeSize')==='52','saved eye controls')
+ await press('Control+z')
+ assert(await get('eyeSize')==='0','undo')
+ await press('Control+Shift+z')
+ assert(await get('eyeSize')==='52','redo')
+ await snap('face-left-eye')
+ await end('face-eye')
+ await press('Control+z')
+ await open()
+ const rect=await q('.liquidPanel canvas').boundingBox()
+ const z=Math.min((rect.width-12)/1024,(rect.height-12)/512)
+ const xy=(x,y)=>[rect.x+rect.width/2+(x-512)*z,rect.y+rect.height/2+(y-256)*z]
+ const drag=async(a,b)=>{
+  await page.mouse.move(...xy(...a))
+  await page.mouse.down()
+  await page.mouse.move(...xy(...b),{steps:8})
+  await page.mouse.up()
+ }
+ await act('align')
+ await drag([229,144],[225,143])
+ await act('sculpt')
+ await drag([225,143],[225,126])
+ await q('.faceGroup summary').nth(2).click()
+ assert(+await get('smile')>30,'mouth pin dragged')
+ await set('upperLip',24)
+ await act('focus')
+ await snap('face-smile')
+ await act('draw')
+ await click('.liquidPanel [data-act=fit]')
+ await page.waitForTimeout(80)
+ await drag([677,38],[789,183])
+ assert(await q('.faceActive option').count()===3,'manual area')
+ await act('delete')
+ assert(await q('.faceActive option').count()===2,'remove area')
+ await end('face-smile')
+ assert(!errors.length,errors.join(', '))
+ return {errors}
+}

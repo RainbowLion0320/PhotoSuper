@@ -1,0 +1,19 @@
+[package]
+name = "photo-exr"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+path = "lib.rs"
+crate-type = ["cdylib"]
+
+[dependencies]
+exr = { version = "=1.74.3", default-features = false }
+
+[profile.release]
+codegen-units = 1
+opt-level = "s"
+lto = true
+panic = "abort"
+strip = "symbols"

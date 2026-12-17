@@ -1,0 +1,282 @@
+#analysisOverlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 5;
+  pointer-events: none;
+}
+#analysisWindow {
+  position: fixed;
+  z-index: 32;
+  top: 114px;
+  right: 12px;
+  width: 298px;
+  max-height: calc(100vh - 143px);
+  background: var(--ui);
+  border: 1px solid #111214;
+  border-radius: 8px;
+  box-shadow:
+    0 10px 36px #0008,
+    0 0 0 1px #484a50;
+  overflow: hidden;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+#analysisWindow:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+}
+.analysisTitle,
+.analysisGroup,
+.analysisTableHead,
+.analysisCheck {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.analysisTitle {
+  background: #323438;
+  border-bottom: 1px solid var(--key);
+  padding: 4px 8px;
+  cursor: grab;
+  touch-action: none;
+  font-weight: 600;
+}
+.analysisTitle select {
+  background: transparent;
+  border: none;
+  font-weight: 600;
+}
+.analysisTitle span {
+  flex: 1;
+  height: 6px;
+  background: repeating-linear-gradient(0deg, #4d4f54 0px 1px, transparent 1px 3px);
+}
+#analysisBody,
+.analysisSub:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+#analysisBody {
+  padding: 12px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+#analysisBody > * {
+  flex-shrink: 0;
+}
+#analysisBody button,
+.analysisTitle button {
+  padding: 0 6px;
+  gap: 5px;
+}
+#analysisBody .analysisGroup button:not(.analysisInk):not(.measureGroup) {
+  background: #34363b;
+}
+#analysisBody .analysisGroup button:hover,
+.analysisTitle button:hover,
+.analysisTableHead button:hover {
+  background: #494d54;
+}
+#analysisWindow .analysisGroup {
+  justify-content: space-between;
+}
+.analysisGroup select,
+.analysisGroup input[type='text'] {
+  flex: 1;
+  min-width: 0;
+}
+#analysisWindow .analysisHint {
+  font-size: 12px;
+  color: var(--sub);
+  line-height: 1.7;
+}
+#analysisWindow input[type='color'],
+#context #countColor,
+#context #nextNoteColor {
+  width: 29px;
+  height: 25px;
+  border: 0;
+  padding: 1px;
+  background: none;
+  cursor: pointer;
+}
+#analysisWindow #noteMessage {
+  min-height: 120px;
+  max-height: 50vh;
+  resize: vertical;
+  line-height: 1.7;
+  font-size: 14px;
+  padding: 10px;
+}
+#context #nextNoteAuthor {
+  width: 116px;
+}
+#context #countGroup {
+  max-width: 175px;
+}
+#context #countSize,
+#context #countFont {
+  width: 50px;
+}
+#context #rulerRead {
+  font-variant-numeric: tabular-nums;
+  white-space: pre;
+}
+.measureRead {
+  border-bottom: 1px solid var(--rim);
+  padding: 0 0 8px;
+}
+.measureRead .analysisGroup {
+  margin-bottom: 8px;
+}
+#analysisLive {
+  min-height: 91px;
+}
+#analysisBody .analysisInk,
+.measureGroup i {
+  width: 17px;
+  min-height: 17px;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px #ffffff35;
+  flex-shrink: 0;
+}
+#analysisBody .analysisInk {
+  margin-left: 3px;
+}
+#analysisBody .analysisInk:hover {
+  outline: 1px solid white;
+}
+.measureRow {
+  display: grid;
+  grid-template-columns: 25px auto 27px;
+  align-items: center;
+  border-top: 1px solid var(--rim);
+  gap: 3px;
+  padding: 3px 0;
+}
+.measureRow > button:nth-child(2) {
+  justify-content: space-between;
+  text-align: right;
+  line-height: 1.55;
+  padding: 4px;
+  font-size: 11px;
+  white-space: pre;
+}
+.measureRow[data-active='true'] {
+  box-shadow: 0 1px var(--mint);
+}
+.measureList {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 5px 10px;
+  line-height: 1.45;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.measureList b {
+  text-align: right;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.measureList span,
+.analysisGroup .note {
+  color: var(--sub);
+}
+.analysisHist {
+  width: 100%;
+  background: #1c1d1f;
+  color: var(--mint);
+  border-radius: 5px;
+}
+.measureGroup,
+.measureRecords button {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+.measureGroup span,
+.measureRecords button span {
+  overflow: hidden;
+  flex: 1;
+  text-align: left;
+  text-overflow: ellipsis;
+}
+.measureRecords,
+.measureGroups {
+  max-height: 200px;
+  overflow: auto;
+}
+.measureRecords {
+  border-block: 1px solid var(--rim);
+}
+.measureRecords button {
+  width: 100%;
+  justify-content: space-between;
+}
+.measureRecords button b {
+  font-size: 11px;
+  font-weight: 500;
+}
+.measureRecords button[aria-pressed='true'],
+.measureGroup[aria-pressed='true'] {
+  background: #38534b;
+  color: #bcf5df;
+}
+.measureGroups .analysisGroup + .analysisGroup {
+  margin-top: 5px;
+}
+#modal:has(.analysisTable) {
+  width: 1120px;
+}
+.analysisTableHead input {
+  flex: 1;
+}
+.analysisTable {
+  overflow: auto;
+  max-height: 56vh;
+  min-height: 200px;
+  background: #202125;
+  border: 1px solid var(--rim);
+  border-radius: 5px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.analysisTable table {
+  border-collapse: separate;
+  border-spacing: 0;
+  min-width: 100%;
+}
+.analysisTable th {
+  position: sticky;
+  top: 0;
+  background: var(--hi);
+  border-bottom: 1px solid var(--key);
+}
+.analysisTable td {
+  border-bottom: 1px solid var(--rim);
+  border-right: 1px solid var(--rim);
+  padding: 4px 9px;
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: right;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.analysisTable td:nth-child(2) {
+  text-align: left;
+}
+.analysisTable tbody tr:hover {
+  background: #37383c;
+}
+.analysisTable tbody tr[aria-selected='true'] {
+  background: #38534b;
+  color: #bcf5df;
+}
+.analysisCheck {
+  cursor: pointer;
+}

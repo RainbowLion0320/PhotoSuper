@@ -1,0 +1,16 @@
+<Project Sdk="WixToolset.Sdk/5.0.2">
+  <PropertyGroup>
+    <OutputType>Package</OutputType>
+    <InstallerPlatform>x64</InstallerPlatform>
+    <OutputName>PhotoSuper-Windows-x64</OutputName>
+    <Cultures>zh-CN</Cultures>
+    <!-- ICE91 only concerns dual-context packages. This package rejects
+         ALLUSERS and verifies the resolved user directory in verify.ps1. -->
+    <SuppressIces>ICE91</SuppressIces>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <DefineConstants>ProductVersion=$(ProductVersion);Payload=$(Payload);PackageAssets=$(PackageAssets)</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="WixToolset.UI.wixext" Version="5.0.2" />
+  </ItemGroup>
+</Project>

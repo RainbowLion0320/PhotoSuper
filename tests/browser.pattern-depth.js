@@ -1,0 +1,66 @@
+async page=>{
+  page.setDefaultTimeout(18000)
+  const q=s=>page.locator(s),click=s=>q(s).click(),key=s=>page.keyboard.press(s)
+  const errors=[]
+  page.on('pageerror',e=>errors.push(e.message))
+  await page.setViewportSize({width:1440,height:900})
+  await page.goto('http://127.0.0.1:4317/')
+  await q('#layerLocks').waitFor()
+  await q('#files').setInputFiles('output/playwright/pattern-depth-input.psd')
+  await page.waitForFunction(()=>document.title.includes('pattern-depth-input'))
+  const menu=async(section,action)=>{await click('[data-menu="'+section+'"]');await click('#menu [data-action="pattern:'+action+'"]')}
+  const assert=(b,m)=>{if(!b)throw Error(m)}
+  const set=async(k,v)=>{const el=q('.patternPanel [data-for='+k+']');await el.fill(String(v));await el.blur()}
+  const save=async (sel,name)=>{
+    const next=page.waitForEvent('download',{timeout:30000})
+    await click(sel)
+    if(await q('#modal[open] .primary').count())await click('#modal .primary')
+    await (await next).saveAs('output/playwright/'+name)
+  }
+  const commit=()=>click('.patternPanel [data-commit]')
+  const close=()=>click('.patternPanel .actions [data-dismiss]')
+
+  const edit=async()=>{
+    await menu('图层','edit')
+    await q('.patternPanel').waitFor()
+  }
+  const depth=()=>q('.patSettings [data-size]').innerText()
+  const tiles=()=>q('.patGrid button').count()
+  await q('#rows .layer').filter({hasText:'Weave'}).first().click()
+  await edit()
+  assert((await depth()).includes('16 位'),'Source depth')
+  assert(await q('[data-convert]').isVisible(),'Conversion notice')
+  await set('angle',45)
+  await set('scale',63)
+  await page.waitForTimeout(400)
+  await page.screenshot({path:'output/playwright/pattern-depth.png'})
+  await close()
+  await edit()
+  assert(await tiles()===1 && (await q('.patSettings [name=angle]').inputValue())==='29','Cancel')
+  await set('angle',45)
+  await set('scale',63)
+  await commit()
+  await q('#modal').waitFor({state:'hidden'})
+  await key('Control+z')
+  await edit()
+  assert(await tiles()===1 && (await depth()).includes('16 位'),'Undo')
+  await close()
+  await key('Control+Shift+z')
+  await edit()
+  assert(await tiles()===2 && (await depth()).includes('32 位'),'Redo')
+  assert(!await q('[data-convert]').isVisible(),'Already native')
+  await q('.patGrid button').filter({hasText:/^纹理 16$/}).click()
+  await save('.patternPanel [data-export]','pattern-depth-returned.pat')
+  await close()
+  await save('header [data-action=save]','ui-pattern-depth.psd')
+  await q('#files').setInputFiles('output/playwright/ui-pattern-depth.psd')
+  await page.waitForFunction(()=>document.title.includes('ui-pattern-depth'))
+  await q('#rows .layer').filter({hasText:'Weave'}).first().click()
+  await edit()
+  const reopened=await depth()
+  assert(await tiles()===2 && reopened.includes('32 位'),'Reopen')
+  assert((await q('.patSettings [name=angle]').inputValue())==='45','Saved angle')
+  await close()
+  if(errors.length)throw Error(errors.join(' / '))
+  return {reopened,errors}
+}

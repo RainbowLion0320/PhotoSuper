@@ -1,0 +1,86 @@
+.pdfHeading,
+.pdfRail,
+.pdfRail [data-thumbs] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px;
+  min-width: 0;
+}
+.pdfHeading strong {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.pdfHeading small {
+  color: #c1c8c8;
+  white-space: nowrap;
+}
+.pdfRail [data-thumbs] {
+  justify-content: center;
+  flex: 1;
+}
+.pdfRail button[data-page] {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+  align-items: center;
+  background: none;
+  border: 1px solid transparent;
+  padding: 4px 5px;
+  color: #c2caca;
+}
+.pdfRail button[data-page][aria-pressed='true'] {
+  color: var(--mint);
+  border-color: var(--mint);
+  background: #29413e;
+}
+.pdfRail button[data-delta] {
+  height: 44px;
+  font-size: 18px;
+}
+.pdfRail canvas {
+  max-width: 100%;
+  width: 61px;
+  height: 48px;
+  object-fit: contain;
+  background: #fafafa;
+  border-radius: 2px;
+}
+.pdfRail [data-page]:hover {
+  background: #393d40;
+}
+.pdfLoad [data-raster] {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.pdfLoad .modeGrid .field {
+  grid-template-columns: 42px minmax(0, 1fr);
+}
+.pdfLoad .modeGrid input {
+  min-width: 0;
+  width: 100%;
+}
+.pdfLoad .note,
+.pdfSave .note {
+  min-height: 1.35em;
+  line-height: 1.55;
+}
+.pdfLoad .proofImage div {
+  pointer-events: none;
+}
+.pdfSave .proofFields .pdfCheck,
+.pdfLoad .proofFields .pdfCheck {
+  font-size: 12px;
+  white-space: normal;
+}
+.pdfSave [data-save-info]:empty {
+  display: none;
+}
+.pdfSave [hidden],
+.pdfLoad [hidden] {
+  display: none !important;
+}

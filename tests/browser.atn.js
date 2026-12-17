@@ -1,0 +1,67 @@
+async page=>{
+ const ctx=await page.context().browser().newContext({acceptDownloads:true,viewport:{width:1440,height:900}})
+ try{
+  const p=await ctx.newPage()
+  p.setDefaultTimeout(18000)
+  const q=s=>p.locator(s),key=s=>p.keyboard.press(s)
+  const errors=[]
+  p.on('pageerror',e=>errors.push(e.message))
+  const expect=(v,s)=>{if(!v)throw Error(s)}
+  const dock='#actionDock '
+  const cmd=s=>q(dock+'[data-ax="'+s+'"]').click()
+  const save=async (trigger,name)=>{
+   const f=p.waitForEvent('download')
+   await trigger()
+   await (await f).saveAs('output/playwright/'+name)
+  }
+  await p.goto('http://127.0.0.1:4317/')
+  await q('.layer.active').waitFor()
+  await q('#files').setInputFiles('validation/photoshop/cases/layers.psd')
+  await q('#tabs .active').filter({hasText:/layers/i}).waitFor()
+  await q('.layer .name').filter({hasText:'Probe'}).click()
+  const initial=await q('.layer').count()
+  await key('F9')
+  const original=await q(dock+'.act-title').count()
+  await q(dock+'[data-ax="importFile"]').setInputFiles('validation/photoshop/PhotoSuper.atn')
+  await q('.atn-entry').nth(2).waitFor()
+  expect((await q('input[data-all]').isChecked()),'all actions selected')
+  await q('input[data-all]').uncheck()
+  expect((await q('.atn-entry input:checked').count())===0,'deselect all')
+  await q('.atn-options [data-playable]').click()
+  expect((await q('.atn-entry input:checked').count())===3,'only supported')
+  expect(await q('#modal').evaluate(e=>e.scrollWidth<=e.clientWidth+1),'import scrolling')
+  await p.screenshot({path:'output/playwright/atn-load.png'})
+  await q('#modal button.primary').click()
+  await q(dock+'.act-title').nth(original+2).waitFor()
+  expect((await q(dock+'.act-title.picked span').innerText())==='Offset copy','first selected')
+  await cmd('menu')
+  await save(()=>cmd('atn'),'offset.atn')
+  await cmd('play')
+  await q('.layer').nth(initial).waitFor()
+  expect((await q('.layer.active .name').innerText())==='Offset','duplicate and translate')
+  await save(async()=>{
+    await q('header [data-action=save]').click()
+    if(await q('#modal[open]').isVisible())await q('#modal .primary').click()
+  },'offset.psd')
+  await key('ControlOrMeta+z')
+  expect(await q('.layer').count()===initial,'single undo')
+  await q(dock+'.act-title').nth(original+2).click()
+  await cmd('preview')
+  const panel=q('dialog.actionReview')
+  await panel.locator('[data-key=run]:enabled').waitFor()
+  expect(await panel.locator('[data-key=apply]').isEnabled(),await panel.locator('[data-key=status]').innerText())
+  await panel.locator('[data-key=cancel]').click()
+  await q(dock+'.act-title').nth(original).click()
+  await q(dock+'[data-n="1"] .act-step').click()
+  await cmd('edit')
+  const editor=q('#modal [name=operation]')
+  const change=JSON.parse(await editor.inputValue())
+  change.opacity=0.5
+  await editor.fill(JSON.stringify(change))
+  await q('#modal button.primary').click()
+  await cmd('menu')
+  await save(()=>cmd('atnOne'),'offset-revised.atn')
+  expect(!errors.length,errors.join(' | '))
+  return {initial,errors}
+ }finally{await ctx.close()}
+}

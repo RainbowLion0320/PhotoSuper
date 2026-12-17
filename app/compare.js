@@ -1,0 +1,156 @@
+import { compareDocument } from '../core/audit.js'
+import { options, escape } from './ui.js'
+import { icon } from './icons.js'
+
+export function proofPanel({ doc, name, tabs, download, source }) {
+  const choices = {}
+  if (
+    doc.original &&
+    doc.versionInfo?.hasRealMergedData !== false &&
+    !doc.missingLayers &&
+    doc.layers.some((l) => l.source != null)
+  )
+    choices.layers = '原稿内嵌图与分层重绘'
+  if (doc.original && (doc.dirty || doc.conversion || doc.inputOriginal)) choices.edits = '原稿与当前编辑'
+  choices.save = '当前预览与保存读回'
+  tabs.forEach((t, i) => {
+    if (t.doc !== doc && t.doc.width === doc.width && t.doc.height === doc.height)
+      choices['other' + i] = '对照文档 · ' + t.name
+  })
+  const box = document.createElement('dialog')
+  box.className = 'proofPanel'
+  box.innerHTML = `<div class="dialog-title">对照检查 <button data-close aria-label="关闭">${icon('X')}</button></div>
+    <div class="formbody">
+    <div class="row"><select aria-label="对照来源" name="source">${options(choices, source ?? Object.keys(choices)[0])}</select>
+    <div class="channelTabs"><button data-mode="wipe" aria-pressed="true">滑动对照</button><button data-mode="delta">差异 ×4</button><button data-mode="zoom">原大</button></div></div>
+    <div class="proofScene checked"><div class="proofPair"><canvas></canvas><span></span></div></div>
+    <div class="row proofLegend"><b></b><input type="range" aria-label="对照分界" min="0" max="1000" value="500"><b></b></div>
+    <div class="proofStats"></div>
+    <div class="note">统计黑底与白底上的可见差异，透明度单独检查。重绘结果受字体、色彩配置和效果实现影响。本机读回无法证明 Photoshop 可继续编辑。</div>
+    <div class="warn" hidden></div></div><div class="actions"><button data-export>导出差异 PNG</button><button data-close class="primary">完成</button></div>`
+  const q = (sel) => box.querySelector(sel)
+  document.body.append(box)
+  box.querySelectorAll('[data-close]').forEach((button) => (button.onclick = () => box.close()))
+  const scene = q('.proofScene'),
+    canvas = q('canvas'),
+    pair = q('.proofPair'),
+    pos = q('input')
+  let current = null,
+    delta = false,
+    actual = false
+  function draw() {
+    if (!current) return
+    const { a, b, difference } = current
+    const factor = actual ? 1 : Math.min(scene.clientWidth / a.width, scene.clientHeight / a.height)
+    const width = Math.max(1, Math.round(factor * a.width)),
+      height = Math.max(1, Math.round(factor * a.height))
+    if (canvas.width !== width || canvas.height !== height) {
+      canvas.width = width
+      canvas.height = height
+    }
+    const ctx = canvas.getContext('2d')
+    ctx.clearRect(0, 0, width, height)
+    const fraction = +pos.value / 1000
+    const tx = Math.round(fraction * width)
+    const marker = q('.proofPair span')
+    marker.hidden = delta
+    marker.style.left = tx + 'px'
+    ctx.imageSmoothingQuality = 'high'
+    if (delta) ctx.drawImage(difference, 0, 0, width, height)
+    else {
+      ctx.save()
+      ctx.beginPath()
+      ctx.rect(0, 0, tx, height)
+      ctx.clip()
+      ctx.drawImage(a, 0, 0, width, height)
+      ctx.restore()
+      ctx.save()
+      ctx.beginPath()
+      ctx.rect(tx, 0, width - tx, height)
+      ctx.clip()
+      ctx.drawImage(b, 0, 0, width, height)
+      ctx.restore()
+    }
+    pos.disabled = delta
+    q('[data-mode=delta]').setAttribute('aria-pressed', String(delta))
+    q('[data-mode=wipe]').setAttribute('aria-pressed', String(!delta))
+    q('[data-mode=zoom]').setAttribute('aria-pressed', String(actual))
+  }
+  function separator(e) {
+    if (delta) return
+    const rect = pair.getBoundingClientRect()
+    pos.value = String(Math.round(((e.clientX - rect.left) * 1000) / rect.width))
+    draw()
+  }
+  pair.onpointerdown = (e) => {
+    pair.setPointerCapture(e.pointerId)
+    separator(e)
+  }
+  pair.onpointermove = (e) => {
+    if (pair.hasPointerCapture(e.pointerId)) separator(e)
+  }
+  pos.oninput = draw
+  box.querySelectorAll('[data-mode]').forEach(
+    (el) =>
+      (el.onclick = () => {
+        if (el.dataset.mode === 'zoom') actual = !actual
+        else delta = el.dataset.mode === 'delta'
+        draw()
+      }),
+  )
+  function run() {
+    const choice = q('select').value
+    current = null
+    canvas.width = 1
+    q('.proofPair span').hidden = true
+    q('[data-export]').disabled = true
+    q('.warn').hidden = true
+    q('.proofStats').textContent = '正在从图层重新计算…'
+    requestAnimationFrame(() => {
+      if (!box.open || q('select').value !== choice) return
+      try {
+        const other = choice.startsWith('other') ? tabs[+choice.slice(5)] : null
+        current = compareDocument(doc, { kind: other ? 'compare' : choice, other: other?.doc })
+        const { metrics: m, structure, labels } = current
+        const legend = box.querySelectorAll('.proofLegend b')
+        legend[0].textContent = other ? name : labels[0]
+        legend[1].textContent = other ? other.name : labels[1]
+        const fields = [
+          ['完全一致', ((1 - m.changed / m.pixels) * 100).toFixed(3) + '%'],
+          ['误差 > 2', m.affected.toLocaleString() + ' px'],
+          ['通道最大误差', m.max + ' / 255'],
+          ['平均颜色误差', m.mae.toFixed(3)],
+          ...(structure ? [['结构差异', structure.count]] : []),
+        ]
+        q('.proofStats').innerHTML = fields
+          .map(([label, v]) => `<div>${label}<strong>${escape(v)}</strong></div>`)
+          .join('')
+        q('[data-export]').disabled = false
+        draw()
+      } catch (e) {
+        q('.proofStats').textContent = ''
+        q('.warn').hidden = false
+        q('.warn').textContent = e.message
+      }
+    })
+  }
+  q('select').onchange = run
+  q('[data-export]').onclick = () =>
+    current?.difference.toBlob(async (blob) => {
+      try {
+        if (!blob) throw new Error('差异图导出失败')
+        await download(name.replace(/\.[^.]*$/, '') + ' - 差异.png', blob, 'image/png')
+      } catch (e) {
+        q('.warn').hidden = false
+        q('.warn').textContent = e.message
+      }
+    })
+  box.onclose = () => {
+    box.remove()
+    current = null
+    window.removeEventListener('resize', draw)
+  }
+  window.addEventListener('resize', draw)
+  box.showModal()
+  run()
+}

@@ -1,0 +1,57 @@
+async page=>{
+ page.setDefaultTimeout(8000)
+ await page.setViewportSize({width:1380,height:860})
+ const errors=[]
+ page.on('pageerror',e=>errors.push(e.message))
+ const q=s=>page.locator(s),click=s=>q(s).click(),key=k=>page.keyboard.press(k)
+ const assert=(x,m)=>{if(!x)throw Error(m)}
+ const edit=kind=>click('.fxRow[data-kind="'+kind+'"][data-slot="0"] [data-tab]')
+ const opening=async()=>{await click('#layerFill [data-action=styles]');await edit('innerGlow')}
+ const closing=async(sel,save=false)=>{
+   await click(sel+(save?' [data-commit]':' .actions [data-dismiss]'))
+   await q(sel).waitFor({state:'hidden'})
+ }
+ const control=name=>q('.fxPanel [name='+name+']')
+ const fade=async value=>{
+   if(value)await control('fade').selectOption(value)
+   return control('fade').inputValue()
+ }
+ await page.goto('http://127.0.0.1:4317/')
+ await q('#files').setInputFiles('output/lighting/input/edge-light-innerglow-8-12.psb')
+ await page.waitForFunction(()=>document.title.includes('edge-light-innerglow'))
+ await click('#rows [data-id="2"] .name')
+ await opening()
+ assert(await fade()==='custom','imported opacity stops')
+ assert(await fade('opaque')==='opaque','opaque ramp')
+ assert(await fade('in')==='in','fade in')
+ assert(await fade('restore')==='custom','restored')
+ await fade('out')
+ await control('fade').selectOption('custom')
+ await closing('.gradientPanel')
+ assert(await fade()==='out','custom cancel')
+ await control('method').selectOption('perceptual')
+ await q('.fxPanel').screenshot({path:'output/playwright/lighting.png'})
+ await edit('outerGlow')
+ await control('paintType').selectOption('gradient')
+ assert(await fade()==='out','new gradients fade by default')
+ assert((await q('.fxPanel').innerText()).includes('扩展'),'outer glow spread')
+ await fade('in')
+ await closing('.fxPanel',true)
+ await key('Control+z')
+ await opening()
+ assert(await fade()==='custom','single undo')
+ await closing('.fxPanel')
+ await key('Control+Shift+z')
+ await opening()
+ assert(await fade()==='out','redo')
+ assert(await control('method').inputValue()==='perceptual','method')
+ await edit('outerGlow')
+ assert(await fade()==='in','outer ramp')
+ await closing('.fxPanel')
+ const download=page.waitForEvent('download',{timeout:30000})
+ await key('Control+s')
+ if(await q('#modal[open] .primary').count())await click('#modal .primary')
+ await(await download).saveAs('output/playwright/lighting-edited.psb')
+ assert(!errors.length,errors.join(' / '))
+ return {errors}
+}

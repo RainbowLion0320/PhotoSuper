@@ -1,0 +1,312 @@
+dialog.liveEditor.fontMap {
+  width: min(618px, calc(100vw - 24px));
+  max-width: none;
+  inset: min(62px, 5dvh) 12px auto auto;
+  max-height: calc(100dvh - 24px);
+  background: #242528;
+  --fm-line: #404246;
+  --fm-soft: #b3b6bf;
+  --fm-warn: #ffc887;
+  overflow: hidden;
+}
+.fontMap[open] {
+  display: flex;
+  flex-direction: column;
+}
+.fontMap .dialog-title {
+  background: #2c2d30;
+  cursor: move;
+  flex: none;
+  padding: 10px 12px 10px 19px;
+}
+.fontMap .formbody {
+  min-height: 0;
+  overflow: auto;
+  padding: 14px 18px;
+  gap: 10px;
+}
+.fontMap .formbody > * {
+  flex-shrink: 0;
+}
+.fontMap :is(.fmTools, .fmScope, .fmSearch, label, .fmLayers > div) {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.fontMap [hidden] {
+  display: none !important;
+}
+.fontMap button {
+  font-size: 12px;
+}
+.fontMap label {
+  font-size: 12px;
+  white-space: nowrap;
+}
+.fontMap :is(input, .fmSearch) {
+  min-width: 0;
+}
+.fontMap .fmSearch {
+  flex: 1;
+  position: relative;
+}
+.fontMap .fmSearch input {
+  padding-left: 30px;
+  width: 100%;
+}
+.fontMap .fmSearch svg {
+  position: absolute;
+  left: 9px;
+  color: var(--sub);
+}
+.fontMap .fmTools {
+  gap: 14px;
+}
+.fontMap .fmTools [data-local] {
+  color: var(--fm-soft);
+}
+.fontMap .fmTable,
+.fontMap .fmImpact {
+  min-width: 0;
+  border: 1px solid var(--fm-line);
+  border-radius: 7px;
+  overflow: hidden;
+  background: #1d1e21;
+}
+.fontMap .fmRow,
+.fontMap .fmHead {
+  display: grid;
+  grid-template-columns: minmax(0, 0.92fr) 18px minmax(0, 1.08fr);
+  gap: 9px;
+  align-items: center;
+  padding: 7px 12px;
+}
+.fontMap .fmHead {
+  color: var(--fm-soft);
+  background: #303135;
+  font-size: 12px;
+  padding-block: 5px;
+}
+.fontMap .fmHead > :last-child {
+  grid-column: 3;
+}
+.fontMap .fmFonts {
+  max-height: min(264px, 28dvh);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.fontMap .fmRow {
+  min-height: 65px;
+}
+.fontMap .fmRow + .fmRow {
+  border-top: 1px solid #ffffff0d;
+}
+.fontMap .fmRow:focus-within {
+  background: #293331;
+}
+.fontMap .fmRow > svg {
+  color: #83868b;
+}
+.fontMap .fmTarget input {
+  font-size: 13px;
+  width: 100%;
+  height: 28px;
+  padding-inline: 7px;
+}
+.fontMap :is([data-source], [data-ink]) {
+  display: grid;
+  text-align: left;
+  justify-content: stretch;
+  min-width: 0;
+  padding: 3px 4px;
+  gap: 2px;
+  line-height: 1.5;
+}
+.fontMap :is(.fmRow, .fmImpact) :is(b, small) {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fontMap :is(.fmRow, .fmImpact) b {
+  font-size: 13px;
+  font-weight: 550;
+}
+.fontMap small {
+  color: var(--fm-soft);
+  font-size: 11.5px;
+}
+.fontMap .fmTarget small {
+  height: 18px;
+  padding-left: 3px;
+  margin-top: 2px;
+}
+.fontMap .fmGlyphs {
+  grid-column: 1 / -1;
+  min-width: 0;
+  padding: 0 4px 3px;
+  color: var(--fm-warn);
+}
+.fontMap .fmGlyphs small {
+  min-width: 0;
+}
+.fontMap [data-state='exact'] {
+  color: var(--mint);
+}
+.fontMap :is([data-state='family'], [data-state='missing'], [data-state='unchecked']) {
+  color: var(--fm-warn);
+}
+.fontMap .fmPresets {
+  margin-top: -3px;
+  gap: 3px;
+}
+.fontMap .fmPresets button:not(:disabled) {
+  color: #dcdee2;
+}
+.fontMap .fmPresets [data-suggest]:not(:disabled) {
+  color: var(--mint);
+}
+.fontMap .fmSpace {
+  flex: 1;
+}
+.fontMap :is(.fmScope, .fmFeedback) {
+  font-size: 12px;
+}
+.fontMap .fmFeedback {
+  color: #b5d9d1;
+}
+.fontMap .fmScope {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--fm-line);
+  padding-top: 12px;
+}
+.fontMap .fmImpact {
+  display: grid;
+  grid-template-columns: minmax(150px, 39%) minmax(0, 1fr);
+}
+.fontMap .fmLayers {
+  overflow: auto;
+  max-height: 160px;
+  border-right: 1px solid var(--fm-line);
+  padding: 3px;
+}
+.fontMap .fmLayers > div {
+  padding: 2px 3px 2px 7px;
+}
+.fontMap .fmLayers button {
+  flex: 1;
+  padding: 4px 7px;
+}
+.fontMap .fmLayers [aria-pressed='true'] {
+  background: #31443f;
+  color: var(--mint);
+}
+.fontMap .fmEmpty {
+  margin: 0;
+  color: var(--fm-soft);
+  font-size: 12px;
+  padding: 16px;
+}
+.fontMap .fmCompare {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  padding: 9px;
+  line-height: 1.3;
+}
+.fontMap .fmCompare > div {
+  display: grid;
+  grid-template-columns: 41px minmax(0, 1fr);
+  align-items: center;
+  font-size: 11px;
+  color: var(--fm-soft);
+}
+.fontMap .fmCompare canvas {
+  display: block;
+  height: auto;
+  width: 100%;
+  aspect-ratio: auto;
+  border-radius: 4px;
+  cursor: default;
+  background: repeating-conic-gradient(#555659 0% 25%, #5d5e61 0% 50%) 50% / 14px 14px;
+}
+.fontMap .fmCompare small {
+  padding-left: 41px;
+}
+.fontMap .fmNote {
+  font-size: 12px;
+  color: var(--fm-soft);
+}
+.fontMap .actions {
+  padding: 12px 18px;
+  flex: none;
+}
+.fontMap .actions label {
+  margin-right: auto;
+}
+@media (max-height: 760px) {
+  dialog.liveEditor.fontMap {
+    inset: 12px 12px auto auto;
+  }
+  .fontMap .formbody {
+    padding-block: 9px;
+    gap: 7px;
+  }
+  .fontMap .fmFonts {
+    max-height: clamp(110px, calc(100dvh - 468px), 200px);
+  }
+  .fontMap .fmNote {
+    display: none;
+  }
+}
+@media (max-width: 540px) {
+  dialog.liveEditor.fontMap {
+    inset: 8px 6px auto auto;
+    width: calc(100vw - 12px);
+  }
+  .fontMap .formbody,
+  .fontMap .actions {
+    padding: 10px;
+  }
+  .fontMap .fmRow,
+  .fontMap .fmHead {
+    padding-inline: 6px;
+    gap: 3px;
+    grid-template-columns: minmax(0, 0.9fr) 13px minmax(0, 1.1fr);
+  }
+  .fontMap .fmTools {
+    gap: 4px;
+  }
+  .fontMap .fmTools button {
+    padding: 0 5px;
+  }
+  .fontMap .fmPresets {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .fontMap .fmPresets svg,
+  .fontMap .fmTools [data-local] span {
+    display: none;
+  }
+  .fontMap .fmImpact {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .fontMap .fmLayers {
+    max-height: 101px;
+    border-right: none;
+    border-bottom: 1px solid var(--fm-line);
+  }
+  .fontMap .fmCompare {
+    padding: 5px 8px;
+  }
+  .fontMap .fmEmpty {
+    padding: 9px;
+  }
+  .fontMap .actions {
+    gap: 2px;
+  }
+  .fontMap .actions button {
+    padding: 0 12px;
+  }
+}

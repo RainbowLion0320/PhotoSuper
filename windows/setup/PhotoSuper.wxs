@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
+  <Package Name="PhotoSuper" Manufacturer="PhotoSuper" Version="$(var.ProductVersion)"
+           UpgradeCode="3F712D5E-7222-49CC-95DE-6077C4AC45DF"
+           Language="2052" Codepage="936" InstallerVersion="500" Scope="perUser">
+    <SummaryInformation Description="PhotoSuper 分层图像编辑器" Codepage="936" />
+    <MajorUpgrade Schedule="afterInstallInitialize"
+                  DowngradeErrorMessage="此用户已安装更新版本的 PhotoSuper。" />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="mszip" />
+    <Launch Condition="Installed OR (VersionNT64 AND NOT ALLUSERS)"
+            Message="请在 64 位 Windows 10 或更高版本上为当前用户安装 PhotoSuper。" />
+    <Icon Id="PhotoSuper.ico" SourceFile="$(var.PackageAssets)\PhotoSuper.ico" />
+    <Property Id="ARPPRODUCTICON" Value="PhotoSuper.ico" />
+
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="PhotoSuperRoot" Name="PhotoSuper">
+        <Directory Id="INSTALLFOLDER" Name="Desktop" />
+      </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder" />
+
+    <Feature Id="Editor" Title="PhotoSuper" Level="1">
+      <Component Directory="INSTALLFOLDER" Id="DesktopEditor" Guid="1AE43C0D-4347-4F59-8F40-B17F7FBB724B">
+        <RegistryValue Root="HKCU" Key="Software\PhotoSuper\Install" Name="Directory"
+                       Type="string" Value="[INSTALLFOLDER]" KeyPath="yes" />
+        <File Id="EditorExe" Source="$(var.Payload)\PhotoSuper.exe" />
+        <File Source="$(var.Payload)\PhotoSuper.exe.config" />
+        <File Source="$(var.Payload)\Microsoft.Web.WebView2.Core.dll" />
+        <File Source="$(var.Payload)\Microsoft.Web.WebView2.WinForms.dll" />
+        <File Source="$(var.Payload)\WebView2Loader.dll" />
+        <File Source="$(var.Payload)\WebView2-LICENSE.txt" />
+        <File Source="$(var.Payload)\WebView2-NOTICE.txt" />
+        <File Source="$(var.Payload)\LICENSE.txt" />
+        <File Source="$(var.Payload)\THIRD_PARTY_NOTICES.txt" />
+        <File Source="$(var.Payload)\README.txt" />
+        <Shortcut Id="StartMenu" Name="PhotoSuper" Directory="ProgramMenuFolder"
+                  Description="PhotoSuper 分层图像编辑器" Icon="PhotoSuper.ico"
+                  WorkingDirectory="INSTALLFOLDER" Target="[#EditorExe]" />
+        <RemoveFolder Id="RemoveEditor" Directory="INSTALLFOLDER" On="uninstall" />
+        <!-- MSI only removes empty directories, never the user's profile data. -->
+        <RemoveFolder Id="RemoveEmptyRoot" Directory="PhotoSuperRoot" On="uninstall" />
+
+      </Component>
+
+      <!-- An optional choice in Open With. Never write UserChoice or change
+           any extension's default value. The editor receives file names only. -->
+      <Component Directory="INSTALLFOLDER" Id="OpenWith" Guid="957C4676-3543-4518-B18F-1724929D585E">
+        <RegistryKey Root="HKCU" Key="Software\Classes\Applications\PhotoSuper.exe">
+          <RegistryValue Name="FriendlyAppName" Type="string" Value="PhotoSuper" KeyPath="yes" />
+          <RegistryValue Key="DefaultIcon" Type="string" Value="&quot;[INSTALLFOLDER]PhotoSuper.exe&quot;,0" />
+          <RegistryValue Key="shell\open" Name="MultiSelectModel" Type="string" Value="Document" />
+          <RegistryValue Key="shell\open\command" Type="string" Value="&quot;[INSTALLFOLDER]PhotoSuper.exe&quot; &quot;%1&quot;" />
+          <?foreach ext in psd;psb;psdt;pdd;tif;tiff;png;apng;gif;webp;jpeg;jpg;exr;hdr;pfm;eps;ai;pdf;dng;cr2;cr3;nef;arw;orf;rw2;raf ?>
+          <RegistryValue Key="SupportedTypes" Name=".$(var.ext)" Type="string" Value="" />
+          <?endforeach?>
+        </RegistryKey>
+        <RegistryKey Root="HKCU" Key="Software\Classes\PhotoSuper.LayeredImage">
+          <RegistryValue Type="string" Value="PhotoSuper 分层图像" />
+          <RegistryValue Key="DefaultIcon" Type="string" Value="&quot;[INSTALLFOLDER]PhotoSuper.exe&quot;,0" />
+          <RegistryValue Key="shell\open\command" Type="string" Value="&quot;[INSTALLFOLDER]PhotoSuper.exe&quot; &quot;%1&quot;" />
+        </RegistryKey>
+        <?foreach ext in psd;psb;psdt;pdd ?>
+        <RegistryValue Root="HKCU" Key="Software\Classes\.$(var.ext)\OpenWithProgids"
+                       Name="PhotoSuper.LayeredImage" Type="string" Value="" />
+        <?endforeach?>
+      </Component>
+    </Feature>
+    <ui:WixUI Id="WixUI_Minimal" />
+    <WixVariable Id="WixUILicenseRtf" Value="$(var.PackageAssets)\License.rtf" />
+    <WixVariable Id="WixUIBannerBmp" Value="$(var.PackageAssets)\Banner.bmp" />
+    <WixVariable Id="WixUIDialogBmp" Value="$(var.PackageAssets)\Dialog.bmp" />
+  </Package>
+</Wix>

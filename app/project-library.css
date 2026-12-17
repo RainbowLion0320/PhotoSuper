@@ -1,0 +1,174 @@
+.projectLibrary {
+  width: min(1240px, 96vw);
+  height: min(848px, 93vh);
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  background: #202124;
+  box-shadow: 0 18px 60px #0007;
+  border: 1px solid #4a4b50;
+  border-radius: 9px;
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+}
+.projectLibrary[open] { display: grid; grid-template-rows: auto minmax(0,1fr) auto }
+.projectLibrary.libDrop { outline: 2px solid var(--mint); outline-offset: -4px }
+.libHeader, .libActions, .libHeader strong, .libBar, .libBar label, .libFoot, .libLayer, .libZoom > div {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.libHeader, .libActions, .libZoom > div { padding: 13px 17px; background: #2b2c30 }
+.libHeader { border-bottom: 1px solid #101113 }
+.libHeader strong { font-size: 15px; letter-spacing: .02em }
+.libHeader strong svg, .libEmpty svg { color: var(--mint) }
+.libHeader [data-count], .libActions span, .libFoot, .libDetails small { color: #b5b8bf; font-size: 12px }
+.libHeader [data-count] { margin-left: 8px }
+.projectLibrary i { flex: 1 }
+.projectLibrary button:not([data-index]) { flex-shrink: 0 }
+.libHeader :is([data-add],[data-folder]), .libActions button:not(.primary), .libOpen button:not(.primary) {
+  background: #393a40;
+  border: 1px solid #4d4e54;
+  height: 31px;
+}
+.projectLibrary :is(.libHeader,.libActions,.libOpen) button:not(.primary):enabled:hover { background: #4c4f58 }
+.libHeader [data-clear] { border-left: 1px solid #494b52; border-radius: 0; padding-left: 16px }
+.libBody { min-height: 0; display: grid; grid-template-columns: minmax(0,1fr) clamp(245px,24%,292px) }
+.libBody section { min-width: 0; min-height: 0; display: grid; grid-template-rows: auto minmax(0,1fr) auto }
+.libBar { padding: 15px 18px }
+.libBar label { flex: 1; background: #141517; padding: 0 11px; min-width: 0; border: 1px solid #3c3d41; border-radius: 5px }
+.libBar label:focus-within { border-color: #73b5a3 }
+.libBar input { flex: 1; background: none; border: 0; padding: 0; outline: none }
+.libBar svg { color: #b1b5bf }
+.libBar select { background: #2a2b2f; height: 31px; max-width: 34% }
+.libGrid {
+  min-height: 0;
+  padding: 1px 17px 18px;
+  overflow: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(190px,100%), 1fr));
+  grid-auto-rows: max-content;
+  align-content: start;
+  gap: 13px;
+}
+.libGrid [data-index] {
+  display: block;
+  position: relative;
+  max-width: 100%;
+  min-width: 0;
+  height: auto;
+  background: #2c2d31;
+  border: 1px solid #37393e;
+  padding: 0;
+  overflow: hidden;
+  text-align: left;
+  border-radius: 6px;
+}
+.libGrid [data-index]:hover { background: #37383d; border-color: #73757d }
+.libGrid [data-index][aria-pressed=true] { border-color: var(--mint); background: #2c423f }
+.libGrid [data-index]:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px }
+.libThumb {
+  background: #141518;
+  display: grid;
+  grid-template: minmax(0,1fr) / minmax(0,1fr);
+  place-items: center;
+  height: clamp(130px,18vh,172px);
+  padding: 13px;
+  color: #606269;
+}
+.libThumb canvas, .libZoom canvas { max-width: 100%; max-height: 100%; object-fit: contain }
+.libThumb canvas { background: #eee; box-shadow: 0 2px 8px #0006 }
+.libCardLabel { padding: 11px 12px 10px }
+.libCardLabel b, .libCardLabel small, .libLayer, .libZoom span {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.libCardLabel b { font-size: 13px; font-weight: 500 }
+.libCardLabel small { font-size: 11px; margin-top: 4px; color: #b8bac2 }
+.libKind, .libGrid em {
+  position: absolute;
+  top: 8px;
+  background: #121315d9;
+  border: 1px solid #eeeeee26;
+  padding: 2px 5px;
+  border-radius: 4px;
+  font-weight: 500;
+  font-size: 10px;
+  letter-spacing: .045em;
+}
+.libKind { left: 8px; color: #dedfe6 }
+.libGrid em { right: 8px; font-style: normal; color: #ffcf91 }
+.libEmpty { grid-template-columns: 1fr; place-items: center; align-content: center; text-align: center; padding-block: 12px }
+.libEmpty h3 { font-weight: 500; font-size: 20px; margin: 17px 0 5px }
+.libEmpty p { color: var(--sub); margin: 0 0 24px }
+.libEmpty button { margin: auto; height: 34px; padding: 0 20px }
+.libFoot { padding: 7px 18px; border-top: 1px solid var(--rim) }
+.libFoot button { font-size: 19px; line-height: 1 }
+.libBody aside { min-height: 0; min-width: 0; display: grid; grid-template-rows: minmax(0,1fr) auto;
+  background: #25262a; border-left: 1px solid #111214 }
+.libDetails { overflow: auto; min-height: 0; min-width: 0; padding: 20px; overflow-wrap: anywhere }
+.libDetails h3 { margin: 8px 0 6px; font-size: 16px }
+.libDetails p, .libDetails details { color: #bcc0c7; line-height: 1.65; font-size: 12px }
+.libDetails .libWarning, .libState[data-state=review], .libState[data-state=large] { color: #ffcd8f }
+.libState { color: var(--mint); font-size: 12px }
+.libState[data-state=error] { color: #ff918e }
+.libDetails dl { border-block: 1px solid #414247; margin: 15px 0; padding: 14px 0; display: grid;
+  grid-template-columns: auto minmax(0,1fr); font-size: 12px; gap: 8px }
+.libDetails dt { color: #aeb2bb }
+.libDetails dd { margin: 0; text-align: right }
+.libLayer { font-size: 12px; line-height: 26px; color: #d5d6dc }
+.libLayer svg { vertical-align: -2px; color: #acb3be; margin-right: 7px }
+.libDetails h4 { font-size: 12px; color: var(--sub); margin-bottom: 9px }
+.libDetails details { margin-top: 15px }
+.libOpen { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 14px; border-top: 1px solid #404147 }
+.libOpen button { font-size: 12px }
+.libOpen button.primary { grid-column: 1/-1; height: 34px }
+.libActions { border-top: 1px solid #131417 }
+.libActions button.primary { height: 31px; padding: 0 16px }
+.libActions span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+.libActions [data-audit] { color: var(--mint); border-color: #4c7166 }
+.libZoom { padding: 0; width: min(910px,92vw); max-width: none }
+.libZoom span { flex: 1 }
+.libZoom [data-update-thumb] { padding: 6px 12px; background: #41444b; color: var(--mint) }
+.libZoom [data-update-thumb]:hover { background: #50545c }
+.libZoom figure { margin: 0; background: #151619; height: min(74vh,820px);
+  display: grid; place-items: center; grid-template: minmax(0,1fr) / minmax(0,1fr); padding: 14px }
+@media (max-width: 830px) {
+  .libGrid { grid-template-columns: repeat(auto-fill,minmax(min(150px,100%),1fr)) }
+  .libHeader, .libBar, .libActions { padding: 8px; gap: 5px }
+  .libBar { flex-wrap: wrap }
+  .libBar label { flex: 1 0 100% }
+  .libBar select { max-width: none; flex: 1 }
+  .libHeader [data-count] { display: none }
+  .libDetails { padding: 12px }
+  .libThumb { height: 114px }
+}
+@media (max-width: 590px) {
+  .libBody { grid-template-columns: 1fr }
+  .libBody aside { display: block; border-top: 1px solid #444 }
+  .libBody { grid-template-rows: minmax(0,1fr) auto }
+  .libDetails, .libHeader strong, .libActions span { display: none }
+  .libOpen { display: flex; justify-content: space-between; padding: 6px }
+}
+
+.projectLibrary .libActions [hidden] { display:none }
+.projectLibrary .libActions [data-archive-result] {
+  border: 0; padding: 0 4px; min-width: 0; flex-shrink: 1; max-width: 50%;
+  color: var(--mint); background: transparent;
+  display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.projectLibrary .libActions [data-archive-result][hidden] { display: none }
+.projectLibrary .libActions [data-archive-result].issue { color: #edc78a }
+.projectLibrary .libActions [data-archive-result]:hover { text-decoration: underline }
+.archiveCheck { width:min(448px, 90vw); padding:20px; overflow-wrap:anywhere }
+.archiveCheck strong { display:flex; align-items:center; gap:8px; font-size:15px }
+.archiveCheck strong svg { color:var(--mint) }
+.archiveCheck p { margin:17px 0 12px; font-variant-numeric:tabular-nums }
+.archiveCheck progress { width:100%; height:6px; margin:0 0 12px; accent-color:var(--mint) }
+.archiveCheck small { color:#b5b8bf; font-size:12px; line-height:1.65 }
+.archiveCheck ul { max-height:30vh; overflow:auto; padding:0; color:#edc78a; line-height:1.6; list-style:none; user-select:text }
+.archiveCheck footer { display:flex; justify-content:flex-end; margin-top:16px }
+.archiveCheck button { background:#44454b; padding:0 16px; min-height:30px }
+.archiveCheck button.primary { background:var(--mint) }

@@ -1,0 +1,484 @@
+#modal:has(.variablePanel) {
+  width: min(1136px, 96vw);
+  max-width: 97vw;
+}
+#modal:has(.variablePanel) .formbody {
+  padding: 0;
+}
+.variablePanel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  height: min(732px, 100vh - 230px);
+  min-height: 385px;
+  padding: 10px 16px 0;
+  line-height: 1.45;
+  font-size: 12px;
+}
+.variablePanel [hidden] {
+  display: none !important;
+}
+.variablePanel button,
+.variablePanel select,
+.variablePanel input,
+.variablePanel textarea {
+  font-size: 12px;
+  min-width: 0;
+}
+.variablePanel select,
+.variablePanel input:not([type='checkbox']),
+.variablePanel textarea {
+  padding: 5px 7px;
+  border: 1px solid #47494e;
+  border-radius: 4px;
+  background: #202125;
+  color: var(--fg);
+}
+.variablePanel input:focus,
+.variablePanel textarea:focus,
+.variablePanel select:focus {
+  outline: 1px solid var(--mint);
+}
+.variablePanel button {
+  padding: 5px 10px;
+  height: 29px;
+  white-space: nowrap;
+  border: 1px solid #4b4d53;
+  background: #383a3f;
+  border-radius: 5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+.variablePanel button:enabled:hover {
+  background: #51555a;
+}
+.variablePanel .vKey {
+  background: #3c5e55;
+  border-color: #618b7f;
+  color: #dcfff5;
+}
+.variablePanel button.vKey:enabled:hover {
+  background: #47766a;
+}
+.variablePanel .vSpace {
+  flex: 1;
+}
+.vTool,
+.vTabs,
+.vCheck,
+.vProgress {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.vTool > i {
+  height: 15px;
+  border-left: 1px solid #65666a;
+  margin: 0 5px;
+}
+.vTabs {
+  gap: 0;
+  border-radius: 6px;
+  padding: 3px;
+  background: #1b1c1e;
+}
+.vTabs button {
+  border: none;
+  background: transparent;
+  color: var(--sub);
+  height: 26px;
+  padding: 3px 18px;
+}
+.vTabs button[aria-pressed='true'] {
+  background: #46494d;
+  color: #fff;
+}
+.vCheck {
+  white-space: nowrap;
+  gap: 3px;
+}
+.vMain {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(305px, 30vw, 352px);
+  gap: 11px;
+  min-height: 0;
+  flex: 1;
+}
+.vViewer,
+.vConfig,
+.vSheet {
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.vViewer {
+  overflow: hidden;
+  background: #1a1b1e;
+  border: 1px solid #191919;
+  border-radius: 7px;
+}
+.vNav {
+  padding: 7px 9px;
+  flex: none;
+  background: #2d2f33;
+}
+.vNav select {
+  flex: 1;
+  max-width: 72%;
+  width: 120px;
+}
+.vNav button[data-var='prev'],
+.vNav button[data-var='next'] {
+  font-size: 20px;
+  padding: 0;
+  width: 27px;
+}
+.vView {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  position: relative;
+}
+.vView canvas {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 1px 7px #0009;
+  background-color: #44454a;
+  background-image: conic-gradient(#57585c 25%, transparent 0 50%, #57585c 0 75%, transparent 0);
+  background-size: 16px 16px;
+}
+.vStatus {
+  padding: 6px 11px;
+  color: #c7cacf;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: #252629;
+  font-size: 11px;
+}
+.vConfig {
+  overflow: auto;
+  padding: 12px;
+  gap: 11px;
+  background: #303236;
+  border-radius: 6px;
+  border: 1px solid #404248;
+}
+.vConfig h4,
+.vConfig p,
+.vSheet p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.vConfig h4 {
+  font-size: 12px;
+}
+.vConfig p,
+.vSheet p {
+  font-size: 12px;
+  color: #bcc0c7;
+  line-height: 1.6;
+}
+.vConfig [data-link] {
+  color: var(--mint);
+}
+.vConfig > h4 {
+  border-top: 1px solid #44474c;
+  padding-top: 10px;
+}
+.vConfig .vField > .vTool:last-child,
+.vSubmit {
+  position: sticky;
+  bottom: -12px;
+  padding: 6px 0 10px;
+  margin-bottom: -10px;
+  background: #303236;
+  z-index: 1;
+}
+.vSubmit {
+  z-index: 2;
+  box-shadow: 0 -5px 8px #303236;
+}
+.vSubmit:has(.vProgress:not([hidden])) .vTool {
+  display: none;
+}
+.vConfig > button {
+  align-self: flex-start;
+}
+.vField {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.vField > label:not(.vCheck),
+.formbody .vField > .field {
+  display: grid;
+  grid-template-columns: 78px minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+}
+.vField .vTool > input,
+.vProgress progress {
+  flex: 1;
+  min-width: 0;
+}
+.vField input:disabled + span,
+.vCheck:has(input:disabled) {
+  color: var(--sub);
+}
+.vPosition {
+  display: grid;
+  grid-template-columns: repeat(3, 14px);
+  gap: 4px;
+  background: #212226;
+  border-radius: 4px;
+  padding: 5px;
+  margin: 0 20px 0 8px;
+}
+.vPosition button {
+  width: 14px;
+  height: 14px;
+  min-height: 14px;
+  padding: 0;
+  background: #5c5e62;
+  border-radius: 3px;
+}
+.vPosition button[aria-pressed='true'] {
+  background: var(--mint);
+  border-color: var(--mint);
+}
+.vBound {
+  display: grid;
+  gap: 4px;
+}
+.vBound button {
+  height: auto;
+  text-align: left;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr);
+  align-items: center;
+  gap: 9px;
+  background: #292a2f;
+  border-color: transparent;
+}
+.vBound button.active {
+  background: #2f4842;
+  border-color: #629386;
+}
+.vBound button strong,
+.vBound small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.vBound small,
+.vEntry small {
+  color: #c1c4cb;
+  font-size: 11px;
+}
+.vEntry {
+  display: grid;
+  gap: 4px;
+}
+.vEntry > div:first-child {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.vEntry > div label {
+  word-break: break-all;
+}
+.vEntry textarea {
+  resize: vertical;
+  min-height: 35px;
+  height: 44px;
+  line-height: 1.35;
+  width: 100%;
+}
+.vSheet {
+  height: clamp(122px, 23vh, 198px);
+  gap: 7px;
+}
+.vRows {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  border-radius: 5px;
+  border: 1px solid #43454a;
+  background: #25262b;
+}
+.vSheet > .vTool strong {
+  margin-right: 8px;
+  white-space: nowrap;
+}
+.vSheet > .vTool input {
+  max-width: 196px;
+}
+.vRows p {
+  text-align: center;
+  padding: 18px 9px;
+}
+.vRows table {
+  width: 100%;
+  min-width: max-content;
+  border-collapse: separate;
+  border-spacing: 0;
+  text-align: left;
+}
+.vRows td,
+.vRows th {
+  max-width: 240px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 92px;
+  padding: 6px 10px;
+  border: solid #434449;
+  border-width: 0 1px 1px 0;
+  text-align: left;
+  cursor: pointer;
+  font-weight: 400;
+}
+.vRows tr {
+  background: #292a2d;
+}
+.vRows tr:nth-child(even) {
+  background: #25262a;
+}
+.vRows thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  color: #b7bdc5;
+  font-size: 11px;
+  background: #323439;
+  cursor: default;
+}
+.vRows th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: inherit;
+}
+.vRows thead th:first-child {
+  background: #323439;
+  z-index: 3;
+}
+.vRows tbody tr:hover {
+  background: #3e4044;
+}
+.vRows tr[aria-selected='true'] {
+  background: #294d44;
+  color: #d6fff1;
+}
+.vRows .vMissing {
+  color: #fac184;
+}
+#modal [data-commit-opt] {
+  margin-right: auto;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 400;
+}
+#modal [data-commit-opt][hidden] {
+  display: none;
+}
+@media (max-width: 840px) {
+  .variablePanel {
+    padding: 6px 9px 0;
+    gap: 6px;
+  }
+  .variablePanel button {
+    padding-inline: 6px;
+  }
+  .vMain {
+    grid-template-columns: minmax(0, 1fr) 284px;
+  }
+  .vTool {
+    gap: 4px;
+  }
+  .vNav .vSpace {
+    display: none;
+  }
+  .vNav select {
+    width: 32px;
+  }
+  .vSheet > .vTool input {
+    width: 110px;
+  }
+}
+@media (max-width: 650px) {
+  .variablePanel {
+    min-height: 610px;
+  }
+  .variablePanel > .vTool,
+  .vSheet > .vTool {
+    flex-wrap: wrap;
+  }
+  .vMain {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(128px, 1fr) minmax(0, 1.25fr);
+    gap: 6px;
+  }
+  .vSheet {
+    height: 175px;
+  }
+  .vSpace {
+    display: none;
+  }
+  .vField .vTool {
+    flex-wrap: wrap;
+  }
+  .variablePanel .vSheet [data-filter] {
+    flex: 1;
+  }
+}
+.vPage {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+.variablePanel .vPage button {
+  font-size: 16px;
+  padding: 0;
+  width: 22px;
+  height: 24px;
+}
+.vLimits summary {
+  cursor: pointer;
+  color: #d7dedc;
+}
+.vLimits .vField {
+  margin-top: 8px;
+}
+.vLimits span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.vConfig p[data-fitnote] {
+  color: #ffcb99;
+}
+.vConfig p[data-fitnote]:empty {
+  display: none;
+}
+.vField > label[hidden] {
+  display: none !important;
+}
+@media (max-width: 990px) {
+  .vSheet > .vTool:has(.vPage:not([hidden])) {
+    flex-wrap: wrap;
+  }
+  .vSheet:has(.vPage:not([hidden])) {
+    height: 180px;
+  }
+}

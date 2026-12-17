@@ -1,0 +1,25 @@
+async page=>{
+  await page.setViewportSize({width:1380,height:880})
+  const errors=[]
+  page.on('pageerror',e=>errors.push(e.message))
+  await page.goto('http://127.0.0.1:4317/')
+  await page.locator('.layer.active').waitFor({timeout:10000})
+  await page.locator('[data-menu="文件"]').click()
+  await page.locator('[data-action=proof]').click()
+  const proof=page.locator('.proofPanel')
+  await proof.locator('.proofStats strong').first().waitFor({timeout:20000})
+  const saved=await proof.locator('.proofStats').innerText()
+  if(!saved.includes('100.000%'))throw Error('save comparison: '+saved)
+  await proof.locator('[data-mode=delta]').click()
+  await proof.locator('[data-mode=zoom]').click()
+  await proof.locator('.actions [data-close]').click()
+  await page.locator('input[type=file]').first().setInputFiles('output/playwright/ui-effects.psd')
+  await page.locator('[data-menu="文件"]').click()
+  await page.locator('[data-action=proof]').click()
+  await proof.locator('.proofStats strong').first().waitFor({timeout:20000})
+  await page.screenshot({path:'output/playwright/proof.png'})
+  const reload=await proof.locator('.proofStats').innerText()
+  await proof.locator('.actions [data-close]').click()
+  if(errors.length)throw Error(errors.join('; '))
+  return {saved,reload}
+}

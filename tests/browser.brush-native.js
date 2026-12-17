@@ -1,0 +1,88 @@
+async page=>{
+ const errors=[]
+ page.on('pageerror',e=>errors.push(e.message))
+ page.setDefaultTimeout(8500)
+ const root='output/brush-native/'
+ const q=s=>page.locator(s),click=s=>q(s).click(),key=k=>page.keyboard.press(k)
+ const expect=(ok,msg)=>{if(!ok)throw Error(msg+' '+errors.join(' '))}
+ const open=async file=>{
+  await q('#files').setInputFiles(root+file)
+  await q('.tab.active').filter({hasText:file.split('/').at(-1)}).waitFor()
+  await q('#rows .layer .name').filter({hasText:/^Canvas$/}).click()
+ }
+ const save=async file=>{
+  const pending=page.waitForEvent('download',{timeout:18000})
+  await click('header [data-action=save]')
+  if(await q('#modal .primary').isVisible())await click('#modal .primary')
+  await(await pending).saveAs(root+file)
+ }
+ const dialog=q('.paintPicker')
+ const cancel=()=>click('.paintPicker .actions [data-dismiss]')
+ const note=()=>q('.paintPicker .deviceNote').innerText()
+ const picture=q('#picture')
+ const view=()=>picture.evaluate(canvas=>Array.from(canvas.getContext('2d').getImageData(216,57,1,1).data))
+ const point=async(x,y)=>{
+  const b=await picture.boundingBox()
+  return [b.x+b.width*x/320,b.y+b.height*y/160]
+ }
+ await page.goto('http://127.0.0.1:4317/')
+ await q('.layer.active').waitFor()
+ for(const mode of ['cmyk16','lab8','rgb32','grayscale16']){
+  await open('input/edge-tip-'+mode+(mode.endsWith('16')?'.psb':'.psd'))
+  await key('d')
+  await key('i')
+  await page.mouse.click(...await point(25,32))
+  await key('Control+k')
+  await q('.ps-finder input').fill('设置前景色')
+  await q('.pf-text').filter({hasText:'设置前景色'}).first().click()
+  await dialog.waitFor()
+  const original=await note()
+  expect(original.includes('原始通道值'),mode+' sample '+original)
+  await q('[data-code]').fill('#xyz')
+  await click('.paintPicker [data-commit]')
+  expect(await q('.paintPicker .warn').isVisible(),'reject invalid hex')
+  await cancel()
+  await key('x')
+  await click('#colors [data-action=backColor]')
+  expect(await note()===original,'swap must keep sampled components')
+  await cancel()
+  await key('x')
+  await click('#colors [data-action=foreColor]')
+  if(await dialog.locator('[data-ink-preset]').count())await click('.paintPicker [data-ink-preset]')
+  else await dialog.locator('[data-channel="0"]').fill('1')
+  await click('.paintPicker [data-original]')
+  expect(await note()===original,'restore previous color')
+  await dialog.screenshot({path:root+mode+'.png'})
+  await click('.paintPicker [data-commit]')
+  await key('b')
+  await key('0')
+  const before=await view()
+  await page.mouse.move(...await point(195,57))
+  await page.mouse.down()
+  await page.mouse.move(...await point(275,57),{steps:9})
+  await page.waitForFunction(p=>Array.from(document.querySelector('#picture').getContext('2d').getImageData(216,57,1,1).data).join()!==p.join(),before)
+  const during=await view()
+  await page.mouse.up()
+  const after=await view()
+  expect(after.join()===during.join(),'preview mismatch '+mode+' '+during+' / '+after)
+  await key('e')
+  await key('4')
+  expect(await q('#pen-opacity').inputValue()==='40','eraser opacity after tool switch')
+  await page.mouse.click(...await point(246,57))
+  await key('Control+z')
+  await key('Control+Shift+z')
+  await save('paint-'+mode+'.psd')
+  await open('paint-'+mode+'.psd')
+  await key('i')
+  await page.keyboard.down('Alt')
+  try{await page.mouse.click(...await point(25,32))}finally{await page.keyboard.up('Alt')}
+  await click('#colors [data-action=backColor]')
+  expect(await note()===original,'background eyedropper '+mode)
+  await cancel()
+  await key('x')
+  await key('Alt+Backspace')
+  await save('flat-'+mode+'.psd')
+ }
+ expect(errors.length===0,'page errors')
+ return {errors}
+}

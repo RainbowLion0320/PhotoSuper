@@ -1,0 +1,428 @@
+#modal:has(.fileInfo) {
+  width: 886px;
+}
+#modal:has(.fileInfo) .formbody {
+  padding: 0;
+}
+.fileInfo {
+  display: grid;
+  grid-template-columns: 202px minmax(0, 1fr);
+  height: min(612px, calc(93vh - 145px));
+  min-height: 285px;
+  line-height: 1.45;
+}
+.fileInfo aside {
+  padding: 15px 11px;
+  border-right: 1px solid var(--rim);
+  overflow: auto;
+  background: #212226;
+}
+.fiSearch {
+  position: relative;
+  display: block;
+  margin: 0 3px 12px;
+}
+.fiSearch svg {
+  position: absolute;
+  top: 9px;
+  left: 10px;
+  color: var(--sub);
+}
+.fiSearch input {
+  width: 100%;
+  height: 32px;
+  padding-left: 31px;
+  background: #191a1d;
+}
+.fileInfo nav {
+  display: flex;
+  align-items: stretch;
+  flex-direction: column;
+  gap: 2px;
+}
+.fileInfo nav button {
+  gap: 10px;
+  min-height: 34px;
+  justify-content: flex-start;
+  color: #d1d2d7;
+  padding: 0 10px;
+  font-size: 13px;
+}
+.fileInfo nav button svg {
+  color: var(--sub);
+  flex: none;
+}
+.fileInfo nav button[aria-current='true'] {
+  background: #324840;
+  color: var(--mint);
+  font-weight: 600;
+}
+.fileInfo nav button[aria-current='true'] svg {
+  color: inherit;
+}
+.fileInfo nav button.edited i {
+  width: 5px;
+  height: 5px;
+  background: var(--mint);
+  border-radius: 50%;
+  margin-left: auto;
+}
+.fileInfo nav button[data-fi-tab='privacy'] {
+  margin-top: 11px;
+}
+.fiPane {
+  display: flex;
+  min-height: 0;
+  min-width: 0;
+  flex-direction: column;
+}
+.fiPane header,
+.fiBlock {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.fiPane header {
+  background: transparent;
+  padding: 0;
+  margin: 20px 24px 0;
+  border-bottom: 1px solid var(--rim);
+  padding-bottom: 13px;
+}
+.fiPane header strong {
+  font-size: 15px;
+  white-space: nowrap;
+}
+.fiPane header span {
+  font-size: 12px;
+  color: var(--sub);
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.fiScroll {
+  overflow: auto;
+  flex: 1;
+  padding: 15px 24px 20px;
+  scrollbar-gutter: stable;
+}
+.fiScroll h4 {
+  font-weight: 600;
+  margin: 14px 0 8px;
+  font-size: 13px;
+}
+.fiScroll h4:first-child,
+.fiScroll p:first-child {
+  margin-top: 0;
+}
+.fiScroll .note {
+  line-height: 1.7;
+}
+.fiGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 11px 16px;
+}
+.fiRow {
+  display: grid;
+  grid-template-rows: 20px auto;
+  gap: 4px;
+  min-width: 0;
+}
+.fiRow.wide {
+  grid-column: 1/-1;
+}
+.fiRow > div:first-child {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.fiRow label,
+.fiGps label,
+.fiLocale label {
+  font-size: 12px;
+  color: #cacdd1;
+}
+.fiRow label {
+  font-weight: 500;
+}
+.fiRow.edited label {
+  color: var(--mint);
+}
+.fiRow span {
+  margin-left: auto;
+  color: var(--sub);
+  font-size: 10px;
+}
+.fiRow button[data-translate] {
+  font-size: 11px;
+  color: var(--mint);
+  padding: 0 4px;
+  min-height: 19px;
+}
+.fiRow input,
+.fiRow select {
+  height: 31px;
+}
+.fiRow textarea,
+.fiLocale textarea {
+  width: 100%;
+  height: 54px;
+  min-height: 52px;
+  resize: vertical;
+  line-height: 1.55;
+}
+.fiRow [rows='3'] {
+  height: 70px;
+}
+.fiRow #fi-authors {
+  min-height: 31px;
+  height: 31px;
+}
+.fiRow #fi-authors:focus {
+  height: 54px;
+}
+.fiRow #fi-keywords {
+  height: 68px;
+}
+.fiRow #fi-description {
+  height: 68px;
+}
+.fiStars {
+  display: flex;
+  min-height: 31px;
+  align-items: center;
+  gap: 3px;
+}
+.fiStars button {
+  padding: 0 3px;
+  color: #747880;
+  font-size: 20px;
+  line-height: 1;
+}
+.fiStars button.on,
+.fiStars button:hover {
+  color: #fdce79;
+}
+.fiStars button:first-child,
+.fiStars button:last-child {
+  font-size: 12px;
+  color: var(--sub);
+  padding: 0 8px;
+}
+.fiStars button:first-child.on {
+  background: #773e34;
+  color: white;
+}
+.fiBlock {
+  margin-bottom: 12px;
+}
+.fiBlock button,
+.fiExchange button {
+  background: #383a3e;
+  padding: 0 10px;
+  font-size: 12px;
+}
+.fiBlock select {
+  min-width: 145px;
+}
+.fiBlock select,
+.fiBlock input {
+  height: 29px;
+  font-size: 12px;
+}
+.fiBlock .note {
+  margin-left: auto;
+}
+.fiGps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.fiGps input {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  font-size: 13px;
+  height: 31px;
+}
+.fiBottom {
+  padding: 9px 24px 13px;
+  border-top: 1px solid var(--rim);
+}
+.fiBottom .fiBlock {
+  margin: 5px 0 0;
+}
+.fiBottom [data-review] {
+  color: var(--mint);
+  background: transparent;
+}
+.fiNotifications {
+  font-size: 11.5px;
+  color: var(--sub);
+  overflow: auto;
+  max-height: 54px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.fiLocale textarea {
+  display: block;
+  min-height: 70px;
+  margin: 5px 0 13px;
+  font-size: 13px;
+}
+.fiLocale textarea[readonly] {
+  color: var(--sub);
+}
+.fiLocale > div {
+  position: relative;
+}
+.fiLocale button {
+  position: absolute;
+  right: 0;
+  top: -5px;
+  color: var(--sub);
+}
+.fiLocale + .fiBlock {
+  justify-content: flex-start;
+}
+.fiPrivacy {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 10px;
+}
+.fiPrivacy label {
+  display: flex;
+  align-items: center;
+  font-size: 13px;
+  min-height: 36px;
+  gap: 9px;
+}
+.fiPrivacy label:last-child {
+  grid-column: 1/-1;
+  border-top: 1px solid var(--rim);
+  margin-top: 6px;
+  padding-top: 9px;
+}
+.fiPrivacy label:has(:disabled) {
+  opacity: 0.55;
+}
+.fiTable {
+  display: grid;
+  grid-template-columns: minmax(92px, 25%) 1fr;
+  margin: 5px 0;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.fiTable dt,
+.fiTable dd {
+  padding: 7px 6px;
+  font-size: 12px;
+  border-bottom: 1px solid var(--rim);
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.fiTable dt {
+  color: var(--sub);
+}
+.fiScroll [data-fi-page='filter'] button {
+  display: flex;
+  width: 100%;
+  min-height: 37px;
+  justify-content: flex-start;
+}
+.fiScroll [data-fi-page='filter'] small {
+  margin-left: auto;
+  color: var(--sub);
+}
+.fiScroll [data-fi-page='xml'] {
+  height: 100%;
+}
+.fiScroll textarea.fiXml {
+  font:
+    12px/1.55 ui-monospace,
+    monospace;
+  width: 100%;
+  height: calc(100% - 44px);
+  padding: 10px;
+  resize: none;
+}
+.fiExchange {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  align-items: center;
+  margin-right: auto;
+}
+.actions .fiExchange button,
+.actions .fiExchange select {
+  font-size: 12px;
+  height: 30px;
+  padding: 0 10px;
+}
+.actions .fiExchange select {
+  max-width: 172px;
+}
+@media (max-width: 770px) {
+  .fileInfo {
+    grid-template-columns: 153px minmax(0, 1fr);
+  }
+  .fileInfo aside {
+    padding: 9px 5px;
+  }
+  .fileInfo nav button {
+    font-size: 12px;
+    gap: 6px;
+    padding: 0 7px;
+  }
+  .fiScroll,
+  .fiBottom {
+    padding-left: 13px;
+    padding-right: 13px;
+  }
+  .fiPane header {
+    margin: 13px 13px 0;
+  }
+  .fiGrid,
+  .fiPrivacy {
+    grid-template-columns: 1fr;
+  }
+  .fiBlock {
+    flex-wrap: wrap;
+  }
+  #modal:has(.fileInfo) .actions {
+    padding: 9px;
+    flex-wrap: wrap;
+  }
+  .actions .fiExchange select {
+    max-width: 112px;
+  }
+}
+@media (max-width: 540px) {
+  .fileInfo {
+    grid-template-columns: 1fr;
+    grid-template-rows: 50px 1fr;
+    height: calc(91vh - 180px);
+  }
+  .fileInfo aside {
+    padding: 6px 10px;
+  }
+  .fileInfo nav {
+    flex-direction: row;
+  }
+  .fileInfo nav button[data-fi-tab='privacy'] {
+    margin-top: 0;
+  }
+  .fiSearch {
+    display: none;
+  }
+  .actions .fiExchange select {
+    max-width: 105px;
+  }
+  .fiStars {
+    gap: 0;
+  }
+}

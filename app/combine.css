@@ -1,0 +1,182 @@
+#modal:has(.combinePanel) {
+  width: min(1250px, 97vw);
+}
+.photoPanel.combinePanel {
+  grid-template-columns: clamp(190px, 19vw, 240px) minmax(0, 1fr) clamp(250px, 23vw, 290px);
+  height: min(70vh, 718px);
+  min-height: min(54vh, 440px);
+}
+.mixList {
+  flex: 1;
+  overflow: auto;
+  min-height: 70px;
+  background: #191b1e;
+  border: 1px solid var(--rim);
+  border-radius: 6px;
+  padding: 4px;
+}
+.mixList > [data-row] {
+  border: 1px solid transparent;
+  border-radius: 4px;
+  margin-bottom: 3px;
+  background: #26282d;
+  padding: 4px;
+  cursor: grab;
+}
+.mixList > [data-row].chosen {
+  background: #323f43;
+  border-color: #698d8e;
+}
+.mixList .mixName {
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+  text-align: left;
+  width: 100%;
+  min-height: 40px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: 12px;
+  cursor: pointer;
+}
+.mixList .mixName span,
+.mixList small {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mixList small {
+  font-size: 11px;
+  color: #bac0c8;
+  font-variant-numeric: tabular-nums;
+}
+.mixName canvas {
+  width: 46px;
+  height: 34px;
+  background: #191b1e;
+}
+.mixList .mixEV {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 3px;
+  padding: 0 3px;
+}
+.mixList .mixEV input {
+  width: 72px;
+  min-width: 0;
+  height: 24px;
+  text-align: right;
+  font-size: 12px;
+}
+.mixTools button:last-child {
+  margin-left: auto;
+}
+.mixFields {
+  display: grid;
+  gap: 9px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.combinePanel .photoSettings > * {
+  flex-shrink: 0;
+}
+.combinePanel .photoSettings .field {
+  grid-template-columns: 76px minmax(0, 1fr);
+  font-size: 12px;
+}
+.combinePanel .photoSettings .field input,
+.combinePanel .photoSettings .field select {
+  font-size: 12px;
+}
+.combinePanel label:not(.field) {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.combinePanel [data-empty] {
+  position: absolute;
+  pointer-events: none;
+  inset: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 11px;
+  color: #c2c6cc;
+  text-align: center;
+  border: 1px dashed #4f5458;
+  border-radius: 6px;
+}
+.combinePanel [data-empty] span {
+  color: var(--mint);
+}
+.combinePanel [data-empty] small {
+  color: #939da9;
+}
+.combinePanel [data-view] {
+  max-width: min(57%, 300px);
+}
+.combinePanel .photoProgress {
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+.combinePanel .photoSettings [data-combine='points'] {
+  justify-self: start;
+  font-size: 12px;
+}
+.combinePanel .mixLight {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.mixLight [data-light-chart] {
+  background: #191b1e;
+  height: 32px;
+  flex: 1;
+  min-width: 64px;
+  width: 40%;
+}
+.mixLight label {
+  font-size: 12px;
+  flex: 1;
+  white-space: nowrap;
+}
+.mixLight input[type='range'] {
+  width: 100%;
+  min-width: 64px;
+  flex: 1;
+}
+.mixLight [data-light-reset] {
+  font-size: 11px;
+  min-width: 64px;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 960px) {
+  .photoPanel.combinePanel {
+    grid-template-columns: 174px minmax(0, 1fr) 224px;
+    gap: 10px;
+  }
+  .combinePanel .photoRow button {
+    padding: 3px 6px;
+  }
+}
+@media (max-width: 745px) {
+  .photoPanel.combinePanel {
+    height: auto;
+    min-height: auto;
+  }
+  .combinePanel .photoSource {
+    height: auto;
+  }
+  .mixList {
+    max-height: 186px;
+  }
+  .combinePanel .photoViewer {
+    height: 390px;
+  }
+}

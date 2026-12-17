@@ -1,0 +1,9 @@
+*.psd binary
+*.tif binary
+*.tiff binary
+*.atn binary
+*.psb binary
+*.jsx text eol=lf
+*.tsv text eol=lf
+*.pdf binary
+*.sh text eol=lf
