@@ -755,6 +755,7 @@ test('MCP stdio advertises tools, previews pixels and confines reads and writes 
     'photosuper_filters',
     'photosuper_gradients',
     'photosuper_hdr',
+    'photosuper_inpaint',
     'photosuper_inspect',
     'photosuper_large',
     'photosuper_lut',

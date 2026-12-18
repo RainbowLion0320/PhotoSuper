@@ -100,6 +100,8 @@ import { readColorProfile, describeProfile, saveColorProfile, withInkCodec } fro
 import { profileOf, checkWorkingProfile, renderProfile } from './color-profile.js'
 import { filterPixelsInLayer } from './smart-filter.js'
 import { loadFilterResources, saveFilterResources, moveFilterData } from './filter-resources.js'
+import { resolveFilterPreviews } from './filter-preview.js'
+import { detectGrayExposure } from './exposure.js'
 import { trackFilters } from './filter-record.js'
 import { userMask, setUserMask } from './user-mask.js'
 import { presetStroke } from './brush-presets.js'
@@ -565,6 +567,8 @@ export function openDocument(input, fileOptions = {}) {
   loadTimeline(doc, psd.imageResources, scan, warn)
   loadFrames(doc, psd.imageResources?.animations, warn, scan)
   loadComps(doc, psd.imageResources?.layerComps, warn, scan)
+  resolveFilterPreviews(doc, renderRegion)
+  detectGrayExposure(doc, renderRegion)
   const previewIssue = textLayers.some(missingTextPixels) && restorableText(doc).length
     ? 'text' : detectPreviewIssue(doc, renderRegion)
   if (previewIssue) doc.previewIssue = previewIssue
@@ -801,7 +805,11 @@ function encodeDocument(d) {
   }
   const plan = []
   const typePlan = prepareTextSave(d, flatten(d.layers))
+  let separateMaskEdit = false
   function encode(l) {
+    // A separate filter mask changes the merged image while preserving
+    // every byte of the original unmasked effect bitmap.
+    if (l.filterRecord?.separateMask && l.fields.includes('smartFilter')) separateMaskEdit = true
     if (l.children) plan.push({ source: l.divider ?? null, fields: [] })
     const children = l.children?.map(encode)
     const edit = l.prePaint
@@ -987,7 +995,7 @@ function encodeDocument(d) {
       ? d.original
       : preservePSD(d.original, fresh, plan, {
           before,
-          forceComposite: d.rebuiltComposite || d.timeRendered || d.filterRepairs?.recompose,
+          forceComposite: separateMaskEdit || d.rebuiltComposite || d.timeRendered || d.filterRepairs?.recompose,
           after: psd.imageData,
           textData: typePlan.block,
           geometry: d.pageTransformed
@@ -1702,7 +1710,7 @@ export function applyOperation(d, op, session) {
   }
   if (op.op === 'stroke' && nativePaint(d)) {
     const l = locate(d, op.id).l, stroke = op
-    op = { ...op, paintPixels: (frame, locked) => strokePixels(d, l, stroke, frame, locked) }
+    op = { ...op, paintPixels: (frame, locked) => strokePixels(d, l, stroke, frame, locked, session?.strokeFrames) }
   }
   if (op.op === 'slice') {
     check(!d.sliceWarning, '无法安全改写旧切片')

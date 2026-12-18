@@ -121,6 +121,38 @@ for (const [mode, depth, list] of cases) {
     assert.deepEqual(raw(live, 123, 22), raw(e, 123, 22))
   })
 }
+test('an RGB preview shares only the original input with its commit and cannot alter history', () => {
+  const doc = create(360,240,'#285396')
+  const layer = doc.layers[0], strokeFrames = new WeakMap()
+  const original = save(doc)
+  const stroke = { op:'stroke',id:layer.id,color:'#da934a',size:41,
+    points:[[17,20],[106,107],[155,99],[247,201]],brush:{smoothing:.45,seed:133} }
+  const live = deviceBrush(doc,layer,stroke,false,undefined,strokeFrames)
+  const preview = live.preview()
+  const input = strokeFrames.get(layer.canvas)
+  assert.equal(input.data.length,4*doc.width*doc.height)
+  for (const p of stroke.points) {
+    live.add(p)
+    live.draw(true)
+  }
+  live.finish()
+  live.draw(true)
+  // Painting must be replayed from the input, even if the presentation
+  // buffer has been changed since the last pointer event.
+  layerFrame({canvas:preview},8).data.fill(0)
+  const cached = snapshot(doc), regular = snapshot(doc)
+  edit(cached,stroke,{strokeFrames})
+  edit(regular,stroke)
+  assert.equal(strokeFrames.get(layer.canvas),input)
+  assert.deepEqual(save(cached),save(regular))
+  assert.notDeepEqual(thumb(cached),thumb(doc))
+  const erase = {...stroke,erase:true}
+  edit(cached,erase,{strokeFrames})
+  edit(regular,erase)
+  assert.deepEqual(save(cached),save(regular))
+  assert.deepEqual(save(doc),original)
+})
+
 test('reject a malformed device color before changing a stroke or selection', () => {
   const d = create(24, 24, '#aaaaaa', { mode: 'CMYK', depth: 16 })
   const a = save(d)

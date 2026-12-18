@@ -7,6 +7,12 @@ import { operationSchema } from './operation-guide.js'
 import { Workspace, describeError, fail } from './files.js'
 
 const help = `PhotoSuper · local PSD automation
+  photosuper inpaint INPUT (--region X,Y,W,H [--smart] | --ops @selection.json)
+      [--feather PX] [--context PX] [--provider local|openai|compatible|file] [--image RESULT.png]
+      [--prompt TEXT --quality low|medium|high] [--plan SHA256] [--expect SHA256]
+      (--dry-run | --packet PATCH.zip | -o NEW.psd|NEW.psb)
+    local removes objects offline. AI providers require an approved dry-run plan.
+    No key arguments. Use OPENAI_API_KEY or PHOTOSUPER_EDIT_URL, _MODEL and _KEY.
   PSD / PSB inputs include .psdt and .pdd files with Photoshop headers. Save a new .psd or .psb.
   photosuper action --action FILE.json|SET.atn [--index N] [-o COPY.json|COPY.atn]
   photosuper action INPUT --action FILE.json|SET.atn [--index N] [--params JSON --targets JSON --active ID] [--dry-run [--format PSD|PSB|TIFF|PDF] | -o COPY.psd|COPY.psb]
@@ -102,6 +108,9 @@ const actionFlags = {
   ...out,
 }
 const options = {
+  inpaint: { ...out, expect:string, ops:string, region:string, smart:{type:'boolean'}, feather:string, context:string,
+    provider:string, image:string, prompt:string, quality:string, plan:string, packet:string,
+    'dry-run':{type:'boolean'} },
   shortcuts: {
     query: string,
     offset: string,
@@ -359,6 +368,7 @@ async function main([command, ...args]) {
   if (!Object.hasOwn(options, command)) fail('USAGE', 'Unknown command. See photosuper --help.')
   const { values, positionals } = parseArgs({ args, options: options[command], allowPositionals: true })
   const needsInput = [
+    'inpaint',
     'large',
     'measure',
     'inspect',
@@ -410,6 +420,14 @@ async function main([command, ...args]) {
       values.writeBack = true
       delete values['write-back']
     }
+  }
+  if (command === 'inpaint') {
+    if (values.region != null) {
+      if (!/^\d+,\d+,\d+,\d+$/.test(values.region)) fail('INVALID_ARGUMENT', 'Use --region X,Y,W,H.')
+      values.region = values.region.split(',').map(Number)
+    }
+    if (values.feather != null) values.feather = Number(values.feather)
+    if (values.context != null) values.context = Number(values.context)
   }
   if (command === 'gradients' && values.sample != null) values.sample = Number(values.sample)
   if (command === 'tone' && values.points !== undefined) values.points = parseOps(values.points)

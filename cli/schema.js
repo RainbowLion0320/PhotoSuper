@@ -745,6 +745,17 @@ const largePatch={
 }
 const largeStep=z.strictObject({...largeTarget,...largePatch,region:largeRegion,ops:operations})
 export const commands = {
+  inpaint: z.strictObject({
+    input: path, expect:source.expect,
+    region: z.tuple([z.int().min(0),z.int().min(0),z.int().positive(),z.int().positive()]).optional(),
+    smart: z.boolean().optional(), ops:operations.optional(),
+    provider:z.enum(['local','openai','compatible','file']).optional(),
+    feather:z.number().min(0).max(64).optional(), context:z.int().min(0).max(2048).optional(),
+    image:path.optional(), prompt:z.string().trim().min(1).max(4000).optional(),
+    quality:z.enum(['low','medium','high']).optional(),
+    plan:z.string().regex(/^[0-9a-f]{64}$/).optional(),
+    packet:path.optional(), output:path.optional(), dryRun:z.boolean().optional(),
+  }),
   shortcuts: shortcutsSchema(path),
   variables: variableSchema(path, source, operations),
   lut: lutCommandSchema(path, source, operations),

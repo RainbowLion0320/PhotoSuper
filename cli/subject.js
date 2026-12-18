@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { createOfflineDetector } from '../core/offline-selection.js'
+import { objectDetector } from '../core/photocraft.js'
 import { fileURLToPath } from 'node:url'
 const executable = fileURLToPath(new URL('../build/photosuper-vision', import.meta.url))
 export const vision =
@@ -20,10 +21,14 @@ export const vision =
       }
     : undefined
 
-let detector
+let detector, craft
 export const segmentation = {
   vision,
   offline(request) {
+    if (['photocraft', 'erase'].includes(request.kind)) {
+      craft ??= objectDetector(readFileSync(new URL('../assets/photocraft.wasm', import.meta.url)))
+      return craft(request)
+    }
     detector ??= createOfflineDetector(
       readFileSync(new URL('../assets/selection-kernels.wasm', import.meta.url)),
       (key) => readFileSync(new URL('../assets/' + key + '-model.bin', import.meta.url)),

@@ -27,8 +27,16 @@ export function pixelsToCanvas(p, scalar = false) {
   if (p.data.BYTES_PER_ELEMENT > 1) return attachData(colorView(p), p)
   const c = surface(p.width, p.height),
     g = c.getContext('2d')
-  const im = g.createImageData(p.width, p.height)
-  im.data.set(p.data)
+  // Browsers can present a byte plane directly. putImageData copies the
+  // pixels into the canvas, so there is no need for an intermediate plane.
+  let im
+  if (typeof ImageData === 'function' && p.data.buffer instanceof ArrayBuffer &&
+      p.data.byteLength === 4 * p.width * p.height && p.data.BYTES_PER_ELEMENT === 1)
+    im = new ImageData(new Uint8ClampedArray(p.data.buffer, p.data.byteOffset, p.data.byteLength), p.width, p.height)
+  else {
+    im = g.createImageData(p.width, p.height)
+    im.data.set(p.data)
+  }
   g.putImageData(im, 0, 0)
   for (let i = 3; i < p.data.length; i += 4) if (p.data[i] !== 255) return attachData(c, p)
   return c

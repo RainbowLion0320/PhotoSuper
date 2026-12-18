@@ -57,10 +57,10 @@ export function selectionOperations(op, id, color, name, selection) {
         .optional()
         .describe('Layer ID for transparency, mask, filterMask, vector or single-layer sampling.'),
       engine: z
-        .enum(['auto', 'offline', 'quick', 'vision', 'local'])
+        .enum(['auto', 'offline', 'quick', 'vision', 'local', 'photocraft'])
         .optional()
         .describe(
-          'auto tries Apple Vision when available, then bundled offline networks for people, subject and object. quick skips high-resolution portrait matting. Use x,y for a detected object or person under a point. Add width,height to supply a manual rectangle. local uses color only for object/subject.',
+          'auto tries Apple Vision and bundled offline networks. photocraft runs offline GrabCut for kind object with x,y (point) or x,y,width,height (bounded box). quick skips high-resolution portrait matting. local uses color for object/subject.',
         ),
       mode: z.enum(combinationModes).optional(),
       unit: z

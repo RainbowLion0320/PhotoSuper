@@ -6,6 +6,45 @@ import { assembledSource } from '../core/large-source.js'
 
 const code = readFileSync(new URL('../mac/bridge.js', import.meta.url), 'utf8')
 const size = 768 * 1024
+
+for (const native of [false,true]) {
+  test('desktop byte codec round-trips subarrays and a padded final block, native=' + native, async () => {
+    const packets = []
+    let encoded = 0, decoded = 0, opened
+    class Bytes extends Uint8Array {}
+    // Exercise both desktop paths even on Node versions with no byte codec.
+    Bytes.prototype.toBase64 = native ? function () {
+      encoded++
+      return Buffer.from(this).toString('base64')
+    } : undefined
+    Bytes.fromBase64 = native ? text => {
+      decoded++
+      return new Bytes(Buffer.from(text,'base64'))
+    } : undefined
+    const source = Bytes.from({ length:size+11 },(_,i) => (73*i+157)&255).subarray(4,-2)
+    const window = {
+      addEventListener() {},
+      async photoSuperOpen(file) { opened = Buffer.from(await file.arrayBuffer()) },
+      async photoSuperWinPost(action,data) {
+        if (action === 'read') return packets.shift()
+        if (action === 'write') packets.push(data.chunk)
+        return true
+      },
+    }
+    runInNewContext(code,{ window, Uint8Array:Bytes, Blob, File, btoa, atob })
+    const host = window.photoSuperWindows
+    await host.save('test.psd',source)
+    assert.equal(packets.length,2)
+    assert.equal(packets[1],Buffer.from(source.subarray(size)).toString('base64'))
+    assert.equal(await host.receive('test.psd','image/vnd.adobe.photoshop',source.length),true)
+    assert.deepEqual(opened,Buffer.from(source))
+    assert.equal(encoded,native ? 2 : 0)
+    assert.equal(decoded,native ? 2 : 0)
+    packets.push('AA==','')
+    await assert.rejects(host.receive('short.psd','image/vnd.adobe.photoshop',5),/意外结尾/)
+  })
+}
+
 test('verification reads one dense source page and skips distant 64-bit holes', async () => {
   const spans = []
   const source = {

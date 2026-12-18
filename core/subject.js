@@ -5,6 +5,7 @@ import { sampleSource } from './selection-color.js'
 import { rectangleSelection, packedSelection } from './selection-mask.js'
 import { edgeAware } from './selection-refine.js'
 import { detectionPixels } from './selection-input.js'
+import { craftSelection } from './photocraft.js'
 
 function encode(doc, image) {
   const { width, height } = doc
@@ -144,6 +145,13 @@ export async function prepareSubject(doc, o, layer, provider, isolate = false) {
   if (!['people', 'subject', 'object'].includes(o.kind)) return o
   const engine = o.engine ?? 'auto',
     people = o.kind === 'people'
+  if (engine === 'photocraft') {
+    check(o.kind === 'object', 'PhotoCraft 适用于对象选择，请点选或拖框')
+    const image = o.image || sampleSource(doc, layer, o.merged ?? !layer)
+    const coverage = await craftSelection(doc, image, o, provider)
+    return { op: 'select', kind: 'coverage', coverage, mode: o.mode, invert: o.invert,
+      feather: o.feather, edges: o.edges, sourceEngine: engine }
+  }
   check(['vision', 'offline', 'quick', 'local', 'auto'].includes(engine), '不支持的识别引擎')
   const vision = typeof provider === 'function' ? provider : provider?.vision,
     offline = provider?.offline

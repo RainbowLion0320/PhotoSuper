@@ -10,6 +10,8 @@ if (WebAssembly.Module.imports(jpegCodec).length) throw Error('JPEG engine must 
 await WebAssembly.compile(await readFile('assets/tiff-order.wasm'))
 await WebAssembly.compile(await readFile('assets/exr-block.wasm'))
 await WebAssembly.compile(await readFile('assets/selection-kernels.wasm'))
+const craft = await WebAssembly.compile(await readFile('assets/photocraft.wasm'))
+if (WebAssembly.Module.imports(craft).length) throw Error('Object detector must be self-contained')
 await mkdir('build', { recursive: true })
 await writeFile(
   'build/filters.json',
@@ -98,6 +100,7 @@ const css = (
       'app/project-migrate.css',
       'app/recent.css',
       'app/updates.css',
+      'app/inpaint.css',
     ].map((name) => readFile(name, 'utf8')),
   )
 ).join('\n')
@@ -126,7 +129,7 @@ await writeFile(
   'build/index.html',
   `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src https://api.github.com/repos/RainbowLion0320/PhotoSuper/releases/latest; img-src data: blob:; worker-src blob:; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src https://api.github.com/repos/RainbowLion0320/PhotoSuper/releases/latest https://api.openai.com/v1/images/edits; img-src data: blob:; worker-src blob:; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <title>PhotoSuper</title><style>${css}</style></head><body><main id="editor"></main><pre hidden id="licenses">${licenses}</pre>${models}<script>${code}</script></body></html>`,
 )
 console.log('Built build/index.html')

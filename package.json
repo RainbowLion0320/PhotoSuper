@@ -1,6 +1,6 @@
 {
   "name": "photosuper",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "Local layered PSD editor with a shared CLI and MCP interface",
   "type": "module",
   "imports": {
@@ -44,6 +44,8 @@
     "release:files": "node scripts/release-files.js",
     "release:sign": "npm run release:files && node scripts/sign-release.js",
     "win:updates": "node windows/tests/verify-updates.js",
+    "win:inpaint": "node windows/tests/inpaint.js",
+    "win:performance": "node windows/tests/performance.js",
     "win:portable-test": "node windows/tests/portable-cycle.js",
     "win:smoke": "node windows/smoke.js"
   },

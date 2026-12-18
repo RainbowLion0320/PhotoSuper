@@ -367,7 +367,8 @@ export function paintTools(host) {
       copy.recompose = true
       let stream, draw
       if (native) {
-        stream = deviceBrush(d, l, a.opInk, alphaLocked(l))
+        a.strokeFrames = new WeakMap()
+        stream = deviceBrush(d, l, a.opInk, alphaLocked(l), undefined, a.strokeFrames)
         const { left, top } = stream.box
         Object.assign(dest, {
           canvas: stream.preview(),
@@ -468,6 +469,11 @@ export function paintTools(host) {
     if (Math.abs(p[0] - x) + Math.abs(p[1] - y) > 1)
       push(a, [x, y, ...p.slice(2, 6), Math.max(0, e.timeStamp - a.begin)])
     const t = tab()
+    check(t.doc === a.sourceDoc, '文档已变化，已停止绘制')
+    // Complete any smoothing tail before reusing the stream's 128 px tile
+    // bounds. Only the actual document operation writes the final pixels.
+    const useTiles = a.opInk.op === 'stroke' && a.stream && t.doc.recompose === true
+    if (useTiles) a.stream.finish()
     apply(
       a.opInk,
       a.alpha >= 0
@@ -477,6 +483,7 @@ export function paintTools(host) {
           : a.mask
             ? '绘制蒙版'
             : paintLabel[a.kind],
+      undefined, undefined, useTiles || a.strokeFrames ? a : undefined,
     )
     fix.complete(a)
     last.set(t, { id: t.id, kind: a.kind, point: a.points.at(-1) })

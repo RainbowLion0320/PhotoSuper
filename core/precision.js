@@ -191,6 +191,23 @@ export function retainNativeSamples(before, after, scalar = false) {
     const y0 = Math.max(y, -dy),
       y1 = Math.min(y + size, raw.height - dy)
     const prev = x0 < x1 && y0 < y1 ? oldView.getImageData(x0 + dx, y0 + dy, x1 - x0, y1 - y0).data : null
+    // Compare whole RGBA tuples and keep the exact original bytes for
+    // unchanged pixels. Copying packed words does not depend on byte order.
+    if (bytes && (raw.data.byteOffset & 3)===0 && (now.byteOffset & 3)===0 &&
+        (!prev || (prev.byteOffset & 3)===0) && Number.isInteger(dx) && Number.isInteger(dy)) {
+      next.data.set(now, y * width * 4)
+      if (prev) {
+        const input = new Uint32Array(raw.data.buffer, raw.data.byteOffset, raw.data.length / 4)
+        const current = new Uint32Array(now.buffer, now.byteOffset, now.length / 4)
+        const previous = new Uint32Array(prev.buffer, prev.byteOffset, prev.length / 4)
+        const result = new Uint32Array(next.data.buffer)
+        for (let row = y0, v = 0; row < y1; row++) {
+          let a = (row-y)*width + x0, b = (row+dy)*raw.width+x0+dx, c = row*width+x0
+          for (let x=x0;x<x1;x++,a++,b++,c++,v++) if(current[a]===previous[v])result[c]=input[b]
+        }
+      }
+      continue
+    }
     for (let row = y, i = 0; row < y + size; row++)
       for (let x = 0; x < width; x++, i += 4) {
         const index = 4 * (row * width + x),

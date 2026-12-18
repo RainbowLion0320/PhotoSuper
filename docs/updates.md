@@ -6,7 +6,7 @@ Windows 安装版和免安装版共用一个正式发布渠道。网页和 macOS
 
 1. 统一 `package.json`、根锁文件和 `mac/Info.plist` 的版本。使用三段数字版本，Git 标签在版本前加 `v`。编写 `docs/releases/<版本>.md`。第一行是 `## PhotoSuper <版本>`，用 1 至 8 个以 `- ` 开头的短句写出应用内显示的变化，每条最多 180 个字符。
 2. 在 Windows 用 `npm ci` 安装依赖。运行 `npm run win`、`node scripts/build-interop.js`，再依次执行 `npm run win:smoke`、`npm run win:smoke -- --msi`、`npm run win:setup-test` 和 `npm run win:portable-test`。安装测试使用独立标识，免安装进程测试使用临时密钥。
-3. 在有正式签名密钥的 Windows 账户下执行 `npm run release:sign`，再运行 `npm run win:updates`。检查生成的 `build/release.md` 与 `build/SHA256SUMS.txt`，此后不要改动产物。只有本地打包需求时，运行 `npm run release:files` 即可，它不会签发正式更新。
+3. 执行 `npm run win:inpaint`，用隔离的 Windows 配置和回环服务检查局部重绘、凭证保存与清除、取消和 PSD 读回。再在有正式签名密钥的 Windows 账户下执行 `npm run release:sign`，运行 `npm run win:updates`。检查生成的 `build/release.md` 与 `build/SHA256SUMS.txt`，此后不要改动产物。只有本地打包需求时，运行 `npm run release:files` 即可，它不会签发正式更新。
 4. 将已验证的提交和版本标签推送到公开仓库。用对应标签创建 GitHub Release 草稿。正文使用完整的 `build/release.md`，保留文末的隐藏签名信息。上传清单中的五个文件以及 `SHA256SUMS.txt`。核对 GitHub 的文件名、大小和 SHA-256 后再发布为最新正式版。
 5. 发布后执行 `npm run win:updates -- --online`，它会用实际客户端的检查和下载代码核实线上版本，在隔离目录里校验 EXE 与 ZIP，不替换本机应用。再从「帮助 → 检查更新」确认版本号和更新说明。
 

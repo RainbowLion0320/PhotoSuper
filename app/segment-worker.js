@@ -1,5 +1,8 @@
 import { createOfflineDetector } from '../core/offline-selection.js'
 import wasm from '../assets/selection-kernels.wasm'
+import craftWasm from '../assets/photocraft.wasm'
+import { objectDetector } from '../core/photocraft.js'
+const craft = objectDetector(craftWasm)
 // Decode a single model on demand, on the worker thread. Messages and
 // model replies share a port; detections are serialized to bound memory.
 let resolveModel,
@@ -27,8 +30,9 @@ self.onmessage = ({ data: { id, request, model, source } }) => {
   }
   queue = queue.then(async () => {
     try {
-      const result = await detect(request)
-      self.postMessage({ id, result }, result.mask ? [result.mask.buffer] : [])
+      const result = await (['photocraft', 'erase'].includes(request.kind) ? craft : detect)(request)
+      const bytes = result.mask || result.data
+      self.postMessage({ id, result }, bytes ? [bytes.buffer] : [])
     } catch (error) {
       self.postMessage({ id, error: error.message })
     }

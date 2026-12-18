@@ -230,7 +230,7 @@ export function selectionToolsUI(host) {
           options(
             config.target === 'people'
               ? Object.fromEntries(['auto', 'offline', 'quick'].map((k) => [k, recognitionEngines[k]]))
-              : recognitionEngines,
+              : { ...recognitionEngines, photocraft: '智能框选 · PhotoCraft' },
             config.engine,
           ) +
           '</select>'
@@ -273,7 +273,7 @@ export function selectionToolsUI(host) {
         else if (key === 'engine' || key === 'target' || key === 'colorMatch') {
           config[key] = el.value
           if (key === 'target') {
-            if (config.target === 'people' && ['local', 'vision'].includes(config.engine))
+            if (config.target === 'people' && ['local', 'vision', 'photocraft'].includes(config.engine))
               config.engine = 'auto'
             setKind(kind())
           }
@@ -322,7 +322,8 @@ export function selectionToolsUI(host) {
       const request = {
         op: 'select',
         engine:
-          op.kind === 'people' && (config.engine === 'local' || (config.engine === 'vision' && op.width))
+          (op.kind !== 'object' && config.engine === 'photocraft') ||
+          (op.kind === 'people' && (config.engine === 'local' || (config.engine === 'vision' && op.width)))
             ? 'auto'
             : config.engine,
         ...op,

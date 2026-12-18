@@ -232,10 +232,11 @@ function brightnessChannel(br, contrast, useLegacy, depth) {
 }
 export function brightness(a, mode, depth = 8) {
   const map = brightnessChannel(a.brightness || 0, a.contrast || 0, a.useLegacy, depth)
+  const lightnessOnly = mode === 'Lab' && a.labColorOnly === true
   return (p, r, g, b, k) => {
     p[0] = map(r)
-    p[1] = map(g)
-    p[2] = map(b)
+    p[1] = lightnessOnly ? g : map(g)
+    p[2] = lightnessOnly ? b : map(b)
     if (k !== undefined) p[3] = map(k)
   }
 }

@@ -104,6 +104,7 @@ extension EditorApp {
         command(edit, "自动混合图层…", "", "autoBlend")
         command(edit, "填充…", "", "area:fill")
         command(edit, "描边…", "", "area:stroke")
+        command(edit, "局部重绘与智能消除…", "", "inpaint")
         command(edit, "内容识别填充…", "", "repair")
         command(edit, "内容识别缩放…", "c", "contentScale", [.command, .option, .shift])
         command(edit, "定义画笔预设…", "", "brush:capture")

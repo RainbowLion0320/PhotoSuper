@@ -811,7 +811,7 @@ export function preservePSD(original, fresh, plan, options = {}) {
               'timelineData',
               'boardGuides',
               'smartExternal',
-              'smartFilter', // actual appearance changes also carry 'pixels'
+              'smartFilter', // separate masks request forceComposite, other changes also carry 'pixels'
             ].includes(e),
         )
       )

@@ -420,6 +420,7 @@ export const menus = {
     ['autoBlend', '自动混合图层…'],
     ['area:fill', '填充…', '⇧F5'],
     ['area:stroke', '描边…'],
+    ['inpaint', '局部重绘与智能消除…'],
     ['repair', '内容识别填充…'],
     ['contentScale', '内容识别缩放…', '⇧⌥⌘C'],
     ['menu:拾色器', '拾色器', '›'],

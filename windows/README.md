@@ -14,6 +14,8 @@
 
 需要 64 位 Windows 10 或 11、.NET Framework 4.8 和 Microsoft Edge WebView2 运行时。安装器提示缺少 WebView2 时，点「前往微软下载」，安装好后回到原窗口点「重新检查」。编辑器可离线使用，无需登录、Node 或本地服务。
 
+从「编辑 → 局部重绘与智能消除」可用本机消除、外部 AI 或 [手动交换 PNG](../docs/inpaint.md)。外部服务可能收费。密钥默认仅本次使用。选择「记在本机」后，Windows 用当前用户的 DPAPI 加密存储，安装版和免安装版共用本机配置。卸载会保留偏好设置，需要删除的请先到「AI 重绘 → 服务设置」为每个已保存的服务点「清除」。
+
 当前试用版没有代码签名。请从[项目发布页](https://github.com/RainbowLion0320/PhotoSuper/releases/latest)下载。可在 PowerShell 中用 `Get-FileHash .\PhotoSuper-Windows-x64.exe -Algorithm SHA256` 与发布页的 `SHA256SUMS.txt` 对照。校验便携版时把文件名换为 `PhotoSuper-Windows-x64.zip`。
 
 ## 检查更新
@@ -71,5 +73,7 @@
 
 
 两种包的测试都会在 WebView2 中把 PSD 标题转换成智能对象，打开内嵌 PSB 改字，按保存更新父稿，关闭并重新打开。再拆回可编辑图层，撤销、重做并改字后重开。除窗口操作外，脚本还会检查原稿字节、子稿范围、文字坐标及隐藏备份中的原始 PSB。
+
+执行 `npm run win:performance` 可用便携包复测 1080p 和 4K 两份合成稿。脚本使用独立的 WebView2 目录，记录拖动、画笔、橡皮擦和保存用时。与旧版对比时请先核对输入文件、窗口、鼠标路径和输出文件，详见[性能复测说明](../docs/performance.md)。
 
 若已完成 Photoshop 两轮合成稿测试和 tests/photoshop-native.jsx 专项验证，可运行 npm run win:smoke -- --edits NATIVE_EDITS。将 NATIVE_EDITS 替换为新生成的 native-edits 目录路径。程序会在独立目录中打开这 7 份样稿，新增图层并保存、重开，详见源码中的 docs/windows-photoshop.md。

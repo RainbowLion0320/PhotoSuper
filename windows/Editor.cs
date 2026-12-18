@@ -34,6 +34,7 @@ namespace PhotoSuper
         private readonly RecoveryVault recovery;
         private readonly RecentFiles recent;
         private readonly DesktopUpdates updates;
+        private readonly ImageEdits imageEdits;
         internal bool Ready { get; private set; }
         internal int OpenHandles => sources.Count;
         internal int ProjectCount => projects.Count;
@@ -84,6 +85,7 @@ namespace PhotoSuper
             var root = Path.GetDirectoryName(Path.GetFullPath(storage));
             recovery = new RecoveryVault(Path.Combine(root, "Recovery"));
             recent = new RecentFiles(root);
+            imageEdits = new ImageEdits(root);
             updates = new DesktopUpdates(root, percent => {
                 if (!closing && !IsDisposed && Web.CoreWebView2 != null)
                     Web.CoreWebView2.PostWebMessageAsJson(json.Serialize(new { updateProgress = percent }));
@@ -398,6 +400,7 @@ namespace PhotoSuper
                     Text = (activeDirty ? "●  " : "") + Str("title") +
                         (others > 0 ? "  ·  另有 " + others + " 份未保存" : "") + "  —  " + Product;
                     return true;
+                case "inpaint": return imageEdits.Dispatch(msg);
                 case "update":
                     switch (Str("step"))
                     {
@@ -431,6 +434,7 @@ namespace PhotoSuper
         private void ReleaseFiles()
         {
             updates.Dispose();
+            imageEdits.Dispose();
             CancelWrite();
             clipboard.Dispose();
             recovery.Dispose();

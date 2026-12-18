@@ -14,15 +14,63 @@ import { mapData } from '../core/distort.js'
 import { filterCanvas } from '../core/smart-contents.js'
 import { verifySaved } from '../core/audit.js'
 import { filterTypes, filterCatalog, filterValues } from '../core/filter-catalog.js'
-import { maskSamples, readFilterResources, filterSource } from '../core/filter-resources.js'
+import { maskSamples, readFilterResources, filterSource, saveFilterResources } from '../core/filter-resources.js'
+import { maskedFilterPreview } from '../core/filter-preview.js'
+import { attachData, straightData, nativeData } from '../core/precision.js'
+import { surface } from '../core/surface.js'
 import { maxSample } from '../core/channel-bytes.js'
-import { nativeData } from '../core/precision.js'
 import { scanPSD } from '../core/preserve.js'
 import { readDescriptor } from '../core/descriptor-bytes.js'
 const reopened = (d) => verifySaved(d, saveDocument(d))
 const layer = (d, id) => locate(d, id).l
 const fx = (d, id) => layer(d, id).placedLayer.filter
 const px = (canvas, x, y) => [...canvas.getContext('2d').getImageData(x, y, 1, 1).data]
+test('separately stored filter masks match a real merge, preserve effect data and do not apply twice', () => {
+  const { d, id } = setup(8, 17, 13)
+  edit(d, { op:'smartFilter', id, kind:'invert' })
+  const unmasked = saveDocument(d)
+  const doc = openDocument(unmasked)
+  const pixels = canvas => Buffer.from(canvas.getContext('2d').getImageData(0,0,17,13).data)
+  const redraw = d => pixels(renderDocument({...d,recompose:true}))
+  const original = pixels(layer(doc,id).canvas)
+  const mask = new Uint8ClampedArray(17*13)
+  for (let i=0;i<mask.length;i++) mask[i]=Math.round(255*(i%17)/16)
+  edit(doc,{op:'filterMask',id,action:'selection',selection:{x:0,y:0,width:17,height:13,mask}})
+  const flattenedMask = saveDocument(doc)
+  const alreadyApplied = openDocument(flattenedMask)
+  assert.ok(!layer(alreadyApplied,id).filterRecord.separateMask)
+  assert.deepEqual(redraw(alreadyApplied),pixels(alreadyApplied.composite))
+  // Compose a separate-cache fixture from the complete effect bitmap, a
+  // new FEid mask and the independently rendered masked composite.
+  const raw = saveFilterResources(doc,unmasked,doc.layers)
+  const source = Buffer.concat([raw.subarray(0,scanPSD(raw).composite),
+    flattenedMask.subarray(scanPSD(flattenedMask).composite)])
+  const loaded = openDocument(source)
+  assert.ok(layer(loaded,id).filterRecord.separateMask)
+  assert.deepEqual(redraw(loaded),pixels(alreadyApplied.composite))
+  assert.deepEqual(Buffer.from(saveDocument(loaded)),source)
+  const edited = snapshot(loaded)
+  edit(edited,{op:'filterMask',id,action:'invert'})
+  const after = reopened(edited)
+  assert.ok(layer(after,id).filterRecord.separateMask)
+  assert.deepEqual(pixels(layer(after,id).filterRecord.output.canvas),original)
+  assert.notDeepEqual(pixels(after.composite),pixels(loaded.composite))
+  assert.deepEqual(redraw(edited),redraw(after))
+  assert.deepEqual(redraw(after),pixels(after.composite))
+  edit(after,{op:'filterMask',id,action:'invert'})
+  assert.deepEqual(redraw(reopened(after)),redraw(loaded))
+})
+test('a separate gradient filter mask normalizes the byte weight after rounding effect alpha', () => {
+  const image = values => {
+    const canvas=surface(1,1)
+    attachData(canvas,{width:1,height:1,data:new Uint8ClampedArray(values)})
+    return {canvas,top:0,left:0}
+  }
+  const input=image([9,9,9,255]), effect=image([80,80,80,254])
+  const mask={left:0,top:0,right:1,bottom:1,depth:8,samples:Uint8Array.of(9)}
+  const preview=maskedFilterPreview(input,effect,mask,true)
+  assert.deepEqual([...straightData(preview.canvas).data],[12,12,12,255])
+})
 function setup(depth = 8, width = 24, height = 22) {
   const base = createDocument(17, 13, '#db6234')
   edit(base, { op: 'ellipse', x: 1, y: 3, width: 12, height: 8, color: '#55aabb' })

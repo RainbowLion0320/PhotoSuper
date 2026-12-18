@@ -10,6 +10,23 @@
   let lastStatus = null
   let fontList
 
+  // Use the engine's byte codec when available. Both paths use standard
+  // padded Base64 and respect the view's offset, including the final chunk.
+  function encodeBytes(bytes) {
+    if (typeof bytes.toBase64 === 'function') return bytes.toBase64()
+    let text = ''
+    for (let i = 0; i < bytes.length; i += 16384)
+      text += String.fromCharCode(...bytes.subarray(i, i + 16384))
+    return btoa(text)
+  }
+  function decodeBytes(text) {
+    if (typeof Uint8Array.fromBase64 === 'function') return Uint8Array.fromBase64(text)
+    const binary = atob(text)
+    const bytes = new Uint8Array(binary.length)
+    for (let i = 0; i < bytes.length; i++) bytes[i] = binary.charCodeAt(i)
+    return bytes
+  }
+
   async function readFaces(refresh) {
     const faces = []
     for (;;) {
@@ -42,11 +59,7 @@
       if (!started) return false
       for (let offset = 0; offset < blob.size; offset += chunkSize) {
         const bytes = new Uint8Array(await blob.slice(offset, offset + chunkSize).arrayBuffer())
-        let binary = ''
-        for (let i = 0; i < bytes.length; i += 16384) {
-          binary += String.fromCharCode(...bytes.subarray(i, i + 16384))
-        }
-        await post('write', { chunk: btoa(binary) })
+        await post('write', { chunk: encodeBytes(bytes) })
       }
       const result = await post('finish')
       return project ? result : true
@@ -77,10 +90,7 @@
         for (let offset = 0; offset < data.length; offset += chunkSize) {
           check()
           const block = data.subarray(offset, offset + chunkSize)
-          let binary = ''
-          for (let i = 0; i < block.length; i += 16384)
-            binary += String.fromCharCode(...block.subarray(i, i + 16384))
-          await post('write', { chunk: btoa(binary) })
+          await post('write', { chunk: encodeBytes(block) })
           bytes += block.length
         }
       })
@@ -105,10 +115,8 @@
     const parts = []
     for (let offset = 0; offset < size; offset += chunkSize) {
       const count = Math.min(chunkSize, size - offset)
-      const data = atob(await post('colorProfileChunk', { token, offset, count }))
-      if (data.length !== count) throw new Error('本机颜色配置读取不完整')
-      const bytes = new Uint8Array(count)
-      for (let i = 0; i < count; i++) bytes[i] = data.charCodeAt(i)
+      const bytes = decodeBytes(await post('colorProfileChunk', { token, offset, count }))
+      if (bytes.length !== count) throw new Error('本机颜色配置读取不完整')
       parts.push(bytes)
     }
     return new File(parts, name)
@@ -120,10 +128,8 @@
     const parts = []
     let bytesRead = 0
     while (bytesRead < size) {
-      const binary = atob(await post('read'))
-      if (!binary.length) throw new Error('读取文件时遇到意外结尾')
-      const bytes = new Uint8Array(binary.length)
-      for (let i = 0; i < bytes.length; i++) bytes[i] = binary.charCodeAt(i)
+      const bytes = decodeBytes(await post('read'))
+      if (!bytes.length) throw new Error('读取文件时遇到意外结尾')
       bytesRead += bytes.length
       parts.push(bytes)
     }
@@ -206,9 +212,9 @@
         const data = new Uint8Array(length)
         for (let i = 0; i < length; i += chunkSize) {
           const count = Math.min(chunkSize, length - i)
-          const text = atob(await post('source', { token, offset: offset + i, count }))
-          if (text.length !== count) throw Error('原稿区段不完整')
-          for (let j = 0; j < count; j++) data[i + j] = text.charCodeAt(j)
+          const bytes = decodeBytes(await post('source', { token, offset: offset + i, count }))
+          if (bytes.length !== count) throw Error('原稿区段不完整')
+          data.set(bytes,i)
         }
         return data
       },
@@ -223,12 +229,8 @@
           let written = 0
           for (const { ops, data, length } of writeParts(plan.parts)) {
             if (signal?.aborted) throw Error('已取消存储')
-            let text = ''
-            if (data)
-              for (let j = 0; j < data.length; j += 16384)
-                text += String.fromCharCode(...data.subarray(j, j + 16384))
-            if (ops.length > 2) await post('regionBatch', { token, ops, chunk: btoa(text) })
-            else if (data) await post('write', { chunk: btoa(text) })
+            if (ops.length > 2) await post('regionBatch', { token, ops, chunk: data ? encodeBytes(data) : '' })
+            else if (data) await post('write', { chunk: encodeBytes(data) })
             else await post('copyRange', { token, offset: ops[0], count: length })
             written += length
             progress?.(written / plan.size)
@@ -255,10 +257,7 @@
     try {
       for (let offset = 0; offset < blob.size; offset += chunkSize) {
         const bytes = new Uint8Array(await blob.slice(offset, offset + chunkSize).arrayBuffer())
-        let s = ''
-        for (let i = 0; i < bytes.length; i += 16384)
-          s += String.fromCharCode(...bytes.subarray(i, i + 16384))
-        await board('chunk', { chunk: btoa(s) })
+        await board('chunk', { chunk: encodeBytes(bytes) })
       }
       await board('commit')
     } catch (error) {
@@ -273,12 +272,10 @@
     try {
       if (result.size < 1 || result.size > 192 * 1024 * 1024) throw Error('剪贴板图像大小无效')
       for (let size = 0; size < result.size; ) {
-        const s = atob(await board('read'))
-        if (!s.length || size + s.length > result.size) throw Error('读取剪贴板失败')
-        const bytes = new Uint8Array(s.length)
-        for (let i = 0; i < s.length; i++) bytes[i] = s.charCodeAt(i)
+        const bytes = decodeBytes(await board('read'))
+        if (!bytes.length || size + bytes.length > result.size) throw Error('读取剪贴板失败')
         parts.push(bytes)
-        size += s.length
+        size += bytes.length
       }
     } catch (error) {
       if (windows) await board('end').catch(() => {})
@@ -292,9 +289,7 @@
     try {
       for (let i = 0; i < bytes.length; i += chunkSize) {
         const row = bytes.subarray(i, i + chunkSize)
-        let s = ''
-        for (let j = 0; j < row.length; j += 16384) s += String.fromCharCode(...row.subarray(j, j + 16384))
-        await recovery('write', { chunk: btoa(s) })
+        await recovery('write', { chunk: encodeBytes(row) })
       }
       await recovery('finish')
     } catch (e) {
@@ -308,9 +303,10 @@
       if (size !== length || size < 1 || size > 512 * 1024 * 1024) throw Error('副本长度与记录不符')
       const bytes = new Uint8Array(size)
       for (let i = 0; i < size; ) {
-        const block = atob(await recovery('read'))
+        const block = decodeBytes(await recovery('read'))
         if (!block.length || block.length + i > size) throw Error('副本数据不完整')
-        for (let j = 0; j < block.length; j++) bytes[i++] = block.charCodeAt(j)
+        bytes.set(block,i)
+        i += block.length
       }
       return bytes
     } finally {
@@ -362,6 +358,7 @@
         forgetProject: (token) => post('forgetProject', { token }),
         finishClose: () => post('finishClose'),
         update: (step) => post('update', { step }),
+        inpaint: (step, args) => post('inpaint', { ...args, step }),
       } : {
         updatePage: () => post('updatePage'),
         updatesAtLaunch: (enabled) => post('updatesAtLaunch', typeof enabled === 'boolean' ? { enabled } : {}),

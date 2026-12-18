@@ -106,7 +106,7 @@ export function replayPlan(doc, layer, filter) {
     top = original.top + dy,
     canvas = original.canvas
   const result = { left, top, canvas, right: left + canvas.width, bottom: top + canvas.height }
-  let oldMask = previous.maskEnabled !== false && record.mask,
+  let oldMask = !record.separateMask && previous.maskEnabled !== false && record.mask,
     mask = filter.maskEnabled !== false && layer.filterPixels
   const oldOutside = previous.maskExtendWithWhite === false ? 0 : 1,
     outside = filter.maskExtendWithWhite === false ? 0 : 1

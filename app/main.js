@@ -28,7 +28,9 @@ import { areaTools } from './area-tools.js'
 import { patchTools } from './patch-tools.js'
 import { contentScalePanel } from './scale-panel.js'
 import { repairPanel } from './repair-panel.js'
+import { inpaintPanel } from './inpaint.js'
 import { paintTools } from './paint-tools.js'
+import { editPreview } from './edit-preview.js'
 import { expandedLinks } from '../core/layer-options.js'
 import { pixelsIn, enclosingBounds } from '../core/geometry-plan.js'
 import {
@@ -671,7 +673,7 @@ function boundHistory(states) {
     }
   }
 }
-function apply(ops, step, keep, prepared) {
+function apply(ops, step, keep, prepared, stroke) {
   if (prepared)
     check(
       prepared.source === tab.doc && prepared.steps === ops && prepared.results.length === ops.length,
@@ -680,7 +682,7 @@ function apply(ops, step, keep, prepared) {
   const next = prepared?.doc ?? snapshot(tab.doc)
   let id = tab.id
   const results = [],
-    session = {},
+    session = stroke?.sourceDoc === tab.doc && stroke.opInk === ops ? { strokeFrames: stroke.strokeFrames } : {},
     captured = [],
     recordedResults = []
   for (let op of [].concat(ops)) {
@@ -746,7 +748,7 @@ function apply(ops, step, keep, prepared) {
   tab.states[tab.index].selected = tab.selected
   tab.selectionAnchor = id
   if (!searchTerm) searching = false
-  refresh()
+  refresh(stroke)
 }
 function go(i) {
   const state = tab.states[i]
@@ -813,11 +815,11 @@ function select(id, extend = false, mask = false) {
   histograms.refresh()
   if (tab.doc.videoMode) timeline.refresh()
 }
-function refresh() {
+function refresh(stroke) {
   headers()
   context()
   layers()
-  paint()
+  paint(tab.doc, stroke?.painting ? stroke : undefined)
   place()
   if (upper === 'properties') properties()
   if (upper === 'comps') comps.panel($('#upper'))
@@ -847,10 +849,31 @@ function refresh() {
   status.innerHTML = icon(alert ? 'TriangleAlert' : 'ShieldCheck', 14) + label
   status.classList.toggle('attention', alert)
 }
-function paint(d = tab.doc) {
+let lastMoveFrame, displayedDoc
+function paint(d = tab.doc, gesture) {
+  const previous = lastMoveFrame
+  lastMoveFrame = null
   histograms.refresh(d)
   const channel = page === 'channels' && tab.channel
-  let merged = channel ? channelPreview(tab, d) : renderDocument(d)
+  const standard = !channel && !tab.proof && !tab.proofError
+  if (gesture?.painting && gesture.sourceDoc !== displayedDoc) gesture = null
+  if (gesture?.kind === 'move' && gesture.previousFrame && (!previous || previous !== displayedDoc))
+    gesture.previousFrame = undefined
+  displayedDoc = standard ? d : null
+  // Committing the exact snapshot already on screen must not composite
+  // the same frame again. Any intervening paint invalidates this shortcut.
+  if (!gesture && previous === d && standard &&
+      picture.width === d.width && picture.height === d.height) {
+    deck.painted(d)
+    return
+  }
+  if (standard && editPreview(d, picture, gesture)) {
+    deck.painted(d)
+    return
+  }
+  const untouched = d.composite && !d.recompose && d.mode==='RGB' && d.depth===8 &&
+    d.layers.length===d.baseCount
+  let merged = channel ? channelPreview(tab, d) : untouched ? d.composite : renderDocument(d)
   if (!channel)
     try {
       merged = lightScreen(tab, d) ?? displayCanvas(d, merged, tab.proof)
@@ -1015,6 +1038,8 @@ function context() {
       line +
       '<b>正在编辑蒙版</b><span class="hint">前景色绘制 · 橡皮擦隐藏</span>' +
       btn('stopMask', null, '返回图层', '返回图层')
+  if (!tab.quickMask && (tab.selection || selections.isSelecting()))
+    html = btn('inpaint', 'Sparkles', '局部重绘与智能消除', '局部重绘', 15, 'class="ip-entry"') + line + html
   const bar = $('#context')
   if (bar.dataset.tool !== tool) bar.scrollLeft = 0
   bar.dataset.tool = tool
@@ -1896,6 +1921,7 @@ function cmd(key) {
   if (key.startsWith('profile:')) return profilePanel(key.slice(8), { tab, newTab, apply, refresh })
   if (key === 'contentScale') return contentScalePanel({ tab, active, apply })
   if (key === 'repair') return repairPanel({ tab, tabs, active, apply })
+  if (key === 'inpaint') return inpaintPanel({ tab, tabs, active: l, current:()=>tab, activate, apply, download })
   if (key.startsWith('brush:')) return pens.command(key.slice(6))
   if (key.startsWith('slice:')) return cuts.command(key.slice(6))
   if (key.startsWith('board:')) return boards.command(key.slice(6))
@@ -2170,7 +2196,7 @@ function cmd(key) {
     case 'about':
       return showDialog(
         'PhotoSuper　' + currentVersion,
-        '<strong>开源分层图像编辑器 · 技术预览版</strong><div>文件在本机处理。支持 AI 指令、命令行和本地 MCP。请用副本验证 Photoshop 工作流。</div><div class="note">MIT · ag-psd · Lucide · Canvas 2D</div><details><summary>许可与开源组件</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:300px;overflow:auto;user-select:text;font-size:11px">' +
+        '<strong>开源分层图像编辑器 · 技术预览版</strong><div>常规编辑与智能消除在本机处理。使用外部 AI 重绘时，会将裁切图、蒙版和描述发送给所选服务。请用副本验证 Photoshop 工作流。</div><div class="note">MIT · ag-psd · PhotoCraft · Lucide · Canvas 2D</div><details><summary>许可与开源组件</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:300px;overflow:auto;user-select:text;font-size:11px">' +
           escape($('#licenses').textContent) +
           '</pre></details>',
       )
@@ -2255,6 +2281,7 @@ function start(e) {
     dx: tab.dx,
     dy: tab.dy,
     src: active(),
+    sourceDoc: d,
     points: [[x, y]],
     mask: tab.filterMaskId === tab.id ? 'filter' : !!(userMask(active()) && tab.maskId === tab.id),
     alpha,
@@ -2271,6 +2298,26 @@ function start(e) {
       viewport.releasePointerCapture(e.pointerId)
       throw error
     }
+}
+function moveFrame(a) {
+  a.frame = 0
+  if (drag !== a || !tab) return
+  try {
+    check(a.sourceDoc === tab.doc, '文档已变化，已停止移动')
+    const d = snapshot(tab.doc)
+    const results = a.op.map(op => applyOperation(d, op))
+    a.prepared = { source: tab.doc, steps: a.op, doc: d, results }
+    paint(d, a)
+    if (!(page === 'channels' && tab.channel) && !tab.proof && !tab.proofError) lastMoveFrame = d
+    bounds(d)
+  } catch (error) {
+    drag = null
+    guides.stop()
+    if (viewport.hasPointerCapture(a.pid)) viewport.releasePointerCapture(a.pid)
+    paint()
+    bounds()
+    warn(error)
+  }
 }
 function move(e) {
   if (!tab) return
@@ -2297,10 +2344,12 @@ function move(e) {
     dy = y - a.y
   if (a.kind === 'move') {
     if (!dx && !dy && !a.op) return
-    const d = snapshot(tab.doc)
     const ids = tab.selected.includes(a.src.id) ? tab.selected : [a.src.id]
     const selected = tab.selection && ids.length === 1 && a.src.type === 'pixel'
     const [tx, ty] = selected ? [dx, dy] : guides.align(ids, dx, dy, e)
+    const last = a.op?.[0]
+    if (last && last.ids.length === ids.length && last.ids.every((id,i) => id === ids[i]) &&
+        last.matrix[4] === tx && last.matrix[5] === ty && last.copy === (selected && e.altKey)) return
     a.op = [
       {
         op: 'transform',
@@ -2310,9 +2359,7 @@ function move(e) {
         copy: selected && e.altKey,
       },
     ]
-    for (const op of a.op) applyOperation(d, op)
-    paint(d)
-    bounds(d)
+    if (!a.frame) a.frame = requestAnimationFrame(() => moveFrame(a))
   } else if (a.painting) {
     pens.move(e, a)
   } else if (a.kind === 'gradient') {
@@ -2346,6 +2393,11 @@ function finish(e) {
   if (vectors.up(e)) return
   if (!drag || drag.pid !== e.pointerId) return
   const a = drag
+  if (a.kind === 'move' && a.frame) {
+    cancelAnimationFrame(a.frame)
+    if (e.type !== 'pointercancel') moveFrame(a)
+    if (drag !== a) return
+  }
   drag = null
   if (a.kind === 'move') guides.stop()
   if (viewport.hasPointerCapture(e.pointerId)) viewport.releasePointerCapture(e.pointerId)
@@ -2369,15 +2421,17 @@ function finish(e) {
     }
     return quickText(null, a.x, a.y)
   }
+  const before = tab.doc
   try {
-    if (a.op) apply(a.op, '移动图层')
+    if (a.op) apply(a.op, '移动图层', undefined, a.prepared)
     if (a.kind === 'gradient') areas.finish(a)
     if (a.kind === 'move' && a.src.children) select(a.src.id)
     if (patches.enabled(a.kind)) patches.finish(a)
     if (a.painting) pens.finish(e, a)
   } finally {
     context()
-    paint()
+    // A committed move or stroke has just done a full refresh in apply.
+    if (tab.doc === before || (!a.painting && !a.op)) paint()
     bounds()
   }
 }

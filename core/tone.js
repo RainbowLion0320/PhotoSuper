@@ -261,6 +261,7 @@ export function makeColorTransform(a, doc = {}) {
     !m ||
     m.mode !== doc.mode ||
     m.depth !== doc.depth ||
+    m.grayExposureGain !== doc.grayExposureGain ||
     m.profile !== renderProfile(doc) ||
     m.reader !== doc.versionInfo?.readerName ||
     m.issue !== doc.profileIssue
@@ -268,6 +269,7 @@ export function makeColorTransform(a, doc = {}) {
     m = {
       mode: doc.mode,
       depth: doc.depth,
+      grayExposureGain: doc.grayExposureGain,
       profile: renderProfile(doc),
       reader: doc.versionInfo?.readerName,
       issue: doc.profileIssue,

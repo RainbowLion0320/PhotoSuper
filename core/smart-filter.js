@@ -2,6 +2,7 @@ import { check, dimensions, surface } from './surface.js'
 import { blendModes, makeBlend, dissolved, clamp01 } from './blend.js'
 import { straightData, samplePrecise, attachData, normalizedOutput, quantizeTile } from './precision.js'
 import { replayPlan } from './filter-replay.js'
+import { maskedFilterPreview } from './filter-preview.js'
 import { filterCoverage, displayFilterColors, filterSource } from './filter-resources.js'
 import { recoverPointPhase } from './filter-point-phase.js'
 import { filterItem } from './filter-catalog.js'
@@ -398,6 +399,10 @@ export function renderFilterEdit(doc, image, filter, layer) {
   }
   if (plan.upper.length) result = render(doc, result, plan.upper, null, true)
   if (!plan.mask) return result
+  if (layer.filterRecord?.separateMask && !plan.upper.length && !plan.remix) {
+    const preview = maskedFilterPreview(image, result, plan.mask, plan.outside)
+    if (preview) return preview
+  }
   const box = combinedBox(image, result)
   return trimmed(
     mix(

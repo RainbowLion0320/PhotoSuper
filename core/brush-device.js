@@ -32,11 +32,11 @@ function dab(target, selection, base, tile) {
 }
 // Share dynamics, spacing, pressure, scatter, masks and symmetry with
 // regular strokes. Only the backing samples and blend domain differ.
-export function deviceBrush(doc, l, o, locked, box = paintFrame(doc, l)) {
+export function deviceBrush(doc, l, o, locked, box = paintFrame(doc, l), strokeFrames) {
   const { base, hex } = paintSwatch(doc, o.color ?? '#000000')
   const field = brushField(doc, { ...o, color: hex })
   const { b } = field
-  const target = devicePaint(doc, l, box, o.erase ? 'clear' : b.blendMode, locked, b.seed)
+  const target = devicePaint(doc, l, box, o.erase ? 'clear' : b.blendMode, locked, b.seed, strokeFrames)
   function draw(preview) {
     for (const tile of field.map.values()) {
       if (!tile.dirty) continue
@@ -58,8 +58,8 @@ export function deviceBrush(doc, l, o, locked, box = paintFrame(doc, l)) {
     },
   }
 }
-export function strokePixels(doc, l, o, box, locked) {
-  if (hasBrush(o)) return deviceBrush(doc, l, o, locked, box).paint()
+export function strokePixels(doc, l, o, box, locked, strokeFrames) {
+  if (hasBrush(o)) return deviceBrush(doc, l, o, locked, box, strokeFrames).paint()
   // Legacy two-coordinate lines use the original round Canvas footprint.
   // Only coverage passes through this canvas. Color never does.
   const { base } = paintSwatch(doc, o.color ?? '#000000')

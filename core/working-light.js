@@ -153,16 +153,20 @@ export function workingLight(doc) {
 // a strong midtone lift can otherwise move shadow values by hundreds
 // of working levels. Gradient map interpolation keeps its own precision.
 const exposureTransfers = new WeakMap()
-export function exposureLight(doc) {
+const dotGain20 = {}
+export function exposureLight(doc, gain = 15) {
   const source = workingLight(doc)
-  if (exposureTransfers.has(source)) return exposureTransfers.get(source)
   const gray = doc.mode === 'Grayscale'
   const untaggedGray = gray && (doc.profileIssue || !doc.profile?.bytes)
+  const key = untaggedGray && gain === 20 ? dotGain20 : source
+  if (exposureTransfers.has(key)) return exposureTransfers.get(key)
   let decode = source.decode
   if (untaggedGray) {
-    // Dot Gain 15%, with the same 16-bit knots as a tagged gray curve.
+    // Untagged gray uses the working dot gain, sampled at the same 16-bit
+    // knots as a tagged gray curve. Keep the gradient map's own default.
+    const gamma = -Math.log2(key === dotGain20 ? 0.30 : 0.35)
     const curve = Float64Array.from({ length: 256 }, (_, i) =>
-      Math.max(16 * i, Math.round((i / 255) ** -Math.log2(0.35) * 65535)) / 65535)
+      Math.max(16 * i, Math.round((i / 255) ** gamma * 65535)) / 65535)
     decode = samples((x) => sample(curve, x))
   }
   const inverse = pairedTables(decode).encode
@@ -170,6 +174,6 @@ export function exposureLight(doc) {
     Math.round((!gray && i < 4 ? source.encode[i] : v) * 1048576) / 1048576)
   const gamma = gray ? 0 : source.gamma
   const result = { decode, encode, gamma, inverse }
-  exposureTransfers.set(source, result)
+  exposureTransfers.set(key, result)
   return result
 }

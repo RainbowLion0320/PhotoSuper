@@ -12,6 +12,7 @@ import { scaledWarp, deformationMesh, editWarp } from './deformation.js'
 import { changeFilterMask, transformFilterMask } from './filter-mask.js'
 import { maxSample } from './channel-bytes.js'
 import { filterSource, blankFilterMask, maskSamples } from './filter-resources.js'
+import { storedFilterOutput } from './filter-preview.js'
 import { filterValues } from './filter-catalog.js'
 import { filterForWriter } from './filter-record.js'
 import { distortionInfo, liquidRequest, liquidCommand } from './distort.js'
@@ -467,7 +468,7 @@ export function editSmartFilter(d, l, o, mark, sourceFilter) {
   const output = l.filterRecord?.output
   if (
     output &&
-    updated.canvas === output.canvas &&
+    storedFilterOutput(updated.canvas) === output.canvas &&
     updated.left === output.left &&
     updated.top === output.top &&
     l.source === output.source &&

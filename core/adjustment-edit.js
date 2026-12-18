@@ -35,6 +35,8 @@ export const adjustmentNames = Object.freeze({
 })
 export const adjustmentKinds = Object.keys(adjustmentNames)
 export function controlsFor(kind, mode) {
+  if (kind === 'brightness/contrast' && mode === 'Lab')
+    return { fields: { ...adjustmentControls[kind].fields, labColorOnly: bool('只调明度（保留 a、b 通道）') } }
   if (kind === 'channel mixer' && mode === 'CMYK') {
     const labels = Object.fromEntries(inks.map((key) => [key, inkLabels[key]]))
     const columns = { ...labels, constant: '常数' }

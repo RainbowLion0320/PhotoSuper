@@ -370,6 +370,10 @@ async function openInput(workspace, params, photos) {
 }
 
 export async function execute(command, params, workspace) {
+  if (command === 'inpaint') {
+    const { inpaint } = await import('./inpaint.js')
+    return inpaint(workspace, params, await openInput(workspace, params))
+  }
   if (command === 'hdr') {
     const response = hdrStart(workspace, params)
     if (response) return response

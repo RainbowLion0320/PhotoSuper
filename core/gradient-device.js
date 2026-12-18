@@ -33,6 +33,22 @@ const lab = [
 ]
 const xyz = inv(lms), cone = inv(lab)
 
+// Math.pow(x,3) differs by one ulp across runtimes. After the inverse
+// matrix that can place a sample just below an integer in paintLab().
+// Split the bounded cone value and its square into non-overlapping
+// halves (Dekker's product), then round the compensated cube once.
+function coneCube(x) {
+  const split = 134217729 // 2^27 + 1
+  const hi = split * x - (split * x - x)
+  const lo = x - hi
+  const sq = x * x, cube = sq * x
+  const squareError = ((hi * hi - sq) + 2 * hi * lo) + lo * lo
+  const a = split * sq - (split * sq - sq)
+  const b = sq - a
+  const productError = (((a * hi - cube) + a * lo) + b * hi) + b * lo
+  return cube + (productError + squareError * x)
+}
+
 const labLight = (v) => v < 0.08 ? v * 0.110818 : ((v * 100 + 16) / 116) ** 3
 const grid = (fn) => Uint16Array.from({ length: 4097 }, (_, i) => Math.round(word * fn(i / 4096)))
 const decode = grid(labLight)
@@ -116,7 +132,7 @@ export function deviceGradient(doc, perceptual, dither) {
     return perceptual ? mul(lab, mul(lms, pos).map(q => Math.cbrt(q / word))) : pos
   }
   function fromRamp(v) {
-    const p = perceptual ? mul(xyz, mul(cone, v).map(q => q ** 3 * word)) : v
+    const p = perceptual ? mul(xyz, mul(cone, v).map(q => coneCube(q) * word)) : v
     const values = mul(space.inverse, fromLab(paintLab(p)))
     if (hdr) return values
     return values.map((x, i) => {

@@ -10,7 +10,7 @@ import { makeBlend, processBlend, clamp01, noise } from './blend.js'
 
 export { canSamplePaint as nativePaint } from './paint-color.js'
 
-export function devicePaint(doc, layer, box, mode, locked, seed) {
+export function devicePaint(doc, layer, box, mode, locked, seed, strokeFrames) {
   check(!locked || mode !== 'clear', '透明像素已锁定')
   const { left, top, width, height } = box
   dimensions(width, height)
@@ -19,7 +19,11 @@ export function devicePaint(doc, layer, box, mode, locked, seed) {
     Type = sampleType(depth)
   const ink = separatedMode(doc) && processCodec(doc)
   const hdr = depth === 32
-  const src = layer.canvas && layerFrame(layer, depth)
+  // A live preview and the final stroke read the exact same immutable
+  // canvas. Reuse the input bytes once, never the blended preview pixels.
+  const cache = depth === 8 && doc.mode === 'RGB' && strokeFrames instanceof WeakMap
+  const src = layer.canvas && ((cache && strokeFrames.get(layer.canvas)) || layerFrame(layer, depth))
+  if (src && cache) strokeFrames.set(layer.canvas, src)
   const dx = layer.left - left,
     dy = layer.top - top
   // Clone every plane even on an exact size match. Sources may be shared
