@@ -10,7 +10,63 @@ import {
   inspectDocument,
 } from '../core/document.js'
 import { verifySaved } from '../core/audit.js'
-import { textMix, textColors } from '../core/type-blend.js'
+import { textMix, textColors, restoreTextPrimaries } from '../core/type-blend.js'
+import { packDocument, unpackDocument } from '../core/render-copy.js'
+import { attachData, straightData } from '../core/precision.js'
+
+test('text stencil de-matting corrects only proven saturated ink, including after worker transfer', async () => {
+  const d = textRamp({ kind: 'global', color: '#ff0000' })
+  const layer = d.layers.at(-1)
+  const im = layer.canvas.getContext('2d').getImageData(0, 0, 256, 256)
+  const ideal = renderDocument(d).getContext('2d').getImageData(0, 0, 256, 256).data
+  for (let i = 0; i < im.data.length; i += 4) {
+    const a = im.data[i + 3]
+    if (a) im.data[i] = Math.trunc(Math.fround(Math.fround(255 / a) * a))
+  }
+  attachData(layer.canvas, im)
+  const bytes = saveDocument(d)
+  const again = verifySaved(d, bytes)
+  const raw = straightData(again.layers.at(-1).canvas)
+  assert.equal(raw.data[238 * 4], 254)
+  const { payload } = await packDocument(again)
+  const worker = unpackDocument(structuredClone(payload))
+  const actual = renderDocument({ ...worker, recompose: true }).getContext('2d').getImageData(0, 0, 256, 256).data
+  assert.ok(Buffer.from(ideal).equals(Buffer.from(actual)))
+  assert.deepEqual(saveDocument(again), bytes)
+  const mixed = { data: raw.data.slice() }
+  mixed.data[255 * 4] = 253
+  const src = new Float32Array([254 / 255, 0, 0, 238 / 255])
+  const copy = src.slice()
+  restoreTextPrimaries(layer.text, mixed, copy)
+  assert.deepEqual(copy, src)
+})
+
+test('a TySh without a shared text engine can still have modern edge blending', () => {
+  const d = createDocument(440, 120, '#ffffff')
+  d.localTextOnly = true
+  d.textGamma = 1.45
+  edit(d, { op: 'text', font: 'ArialMT', size: 50, x: 20, y: 68, text: 'Word and art', color: '#000000' })
+  const bytes = saveDocument(d)
+  const again = openDocument(bytes)
+  assert.equal(again.localTextOnly, true)
+  assert.equal(again.textGamma, 1.45)
+  assert.deepEqual(saveDocument(again), bytes)
+  const ctx = renderDocument({ ...again, recompose: true }).getContext('2d')
+  assert.ok(Buffer.from(ctx.getImageData(0, 0, 440, 120).data).equals(
+    Buffer.from(again.composite.getContext('2d').getImageData(0, 0, 440, 120).data),
+  ))
+})
+
+test('an opaque Color Overlay recolors the glyph before blending its edge', () => {
+  const d = textRamp({ kind: 'global', color: '#000000' })
+  d.layers.at(-1).effects = {
+    scale: 1, solidFill: [{ enabled: true, present: true, blendMode: 'normal', opacity: 1,
+      color: { r: 255, g: 255, b: 255 } }],
+  }
+  const plain = textRamp({ kind: 'global', color: '#ffffff' })
+  const pixels = (d) => Buffer.from(renderDocument(d).getContext('2d').getImageData(0, 0, 256, 256).data)
+  assert.ok(pixels(d).equals(pixels(plain)))
+})
 
 test('live text edge coverage observes document transfer curves, warp and anti-alias mode', () => {
   for (const [settings, expect] of [

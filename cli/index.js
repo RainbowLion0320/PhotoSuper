@@ -11,8 +11,12 @@ const help = `PhotoSuper · local PSD automation
   photosuper action --action FILE.json|SET.atn [--index N] [-o COPY.json|COPY.atn]
   photosuper action INPUT --action FILE.json|SET.atn [--index N] [--params JSON --targets JSON --active ID] [--dry-run [--format PSD|PSB|TIFF|PDF] | -o COPY.psd|COPY.psb]
   photosuper migrate [FILE ... | --inputs JSON] [--assets JSON] [--preset FONTS.json] [--previews]
+                     [--rebuild-previews flagged|all [--restore-text|--fit-missing-text]]
                      [--protect-adjustments] [--working-profile ICC_OR_PSD_OR_CSF] (--dry-run | -o COPY.zip)
        PSD, PSB, PSDT, PDD, layered TIFF or PDF, or one PhotoSuper migration ZIP. Use explicit linked assets only.
+       --previews refreshes thumbnails. --rebuild-previews flagged rebuilds missing or suspect merged previews.
+       --restore-text redraws missing type in place. --fit-missing-text also moves clipped text onto the page,
+       shrinking oversized runs proportionally. Review fonts and changed pixels before delivery.
   photosuper batch --action FILE.json|SET.atn [--index N] (--jobs JSON | --data ROWS.csv [--template INPUT]) [--format layered|psd|psb|png|jpg|webp --max-size N] (--dry-run | -o RESULTS.zip)
        [--expect-action SHA256] [--allow-files] [--acknowledge]
   photosuper inspect INPUT [--page 1] [--migration] [--roundtrip]
@@ -50,7 +54,7 @@ const help = `PhotoSuper · local PSD automation
   photosuper animate INPUT -o NEW.gif|NEW.png|NEW.mp4|NEW.webm [--start INDEX --end INDEX | --from SECONDS --to SECONDS --fps FPS] [--audio SOUND.wav] [--colors N] [--max-size PIXELS] [--repeats N]
   photosuper export INPUT --group comps|frames|artboards|slices [--html] [--include-auto] [--slice-ids 2,5] [--format png|jpg|webp|psd|psb] [--max-size PIXELS] -o NEW.zip
   photosuper selection INPUT --ops JSON [--view overlay|mask|cutout|black|white] [-o VIEW.png]
-  photosuper compare INPUT [--against OTHER] [-o DIFF.png] [--tolerance 2] [--gain 4]
+  photosuper compare INPUT [--against OTHER | --redraw-shapes] [-o DIFF.png] [--tolerance 2] [--gain 4]
   photosuper large INPUT [--checksum] [--offset N --limit N] [--layer INDEX [--mask user|real | --rename NAME]]
        [--convert | --thumbnail | --channel INDEX] [--region X,Y,W,H] [--max-size PX | --ops JSON] [--write-back [--wrap] [--kind smart|pixel] [--name NAME]]
   photosuper large INPUT --regions JSON -o NEW.psd|NEW.psb  (ordered array of {region:[x,y,w,h],ops,...}, one copy)
@@ -259,7 +263,7 @@ const options = {
     sheet: { type: 'boolean' },
     recompose: { type: 'boolean' },
   },
-  compare: { ...input, ...out, against: string, tolerance: string, gain: string },
+  compare: { ...input, ...out, against: string, tolerance: string, gain: string, 'redraw-shapes': { type: 'boolean' } },
   hdr: {
     ...out,
     expect: string,
@@ -270,6 +274,7 @@ const options = {
   },
   migrate: {
     inputs: string, assets: string, preset: string, previews: { type: 'boolean' },
+    'rebuild-previews': string, 'restore-text': { type: 'boolean' }, 'fit-missing-text': { type: 'boolean' },
     'protect-adjustments': { type: 'boolean' }, 'working-profile': string,
     ...out, 'dry-run': { type: 'boolean' },
   },
@@ -506,6 +511,10 @@ async function main([command, ...args]) {
     }
   }
   if (command === 'compare') {
+    if ('redraw-shapes' in values) {
+      values.redrawShapes = values['redraw-shapes']
+      delete values['redraw-shapes']
+    }
     if (values.gain !== undefined) values.gain = Number(values.gain)
     if (values.tolerance !== undefined) values.tolerance = Number(values.tolerance)
   }
@@ -559,6 +568,17 @@ async function main([command, ...args]) {
   if (values['working-profile'] !== undefined) {
     values.workingProfile = values['working-profile']
     delete values['working-profile']
+  }
+  if (values['rebuild-previews'] !== undefined) {
+    values.rebuildPreviews = values['rebuild-previews']
+    delete values['rebuild-previews']
+  }
+  if (values['restore-text'] !== undefined || values['fit-missing-text'] !== undefined) {
+    if (values['restore-text'] && values['fit-missing-text'])
+      fail('USAGE', 'Choose --restore-text or --fit-missing-text.')
+    values.restoreText = values['fit-missing-text'] ? 'fit' : values['restore-text']
+    delete values['restore-text']
+    delete values['fit-missing-text']
   }
   if (values['protect-adjustments'] !== undefined) {
     values.protectAdjustments = values['protect-adjustments']

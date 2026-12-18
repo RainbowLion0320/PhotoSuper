@@ -157,10 +157,19 @@ test('contour corners bound spline continuity, and reveal shape changes on live 
   act(d, { op: 'effect', kind: 'stroke', id, from: '#000000', to: '#ffffff', size: 8, style: 'shapeburst' })
   const a = tile(d)
   const value = (t, x, y) => t[4 * (x + d.width * y)]
-  assert.ok(value(a, 11, 38) > 0.9 && value(a, 18, 38) < 0.1)
+  // Photoshop 27.4 raw channel values for this 8px frame. Reversing
+  // the ramp before band averaging gives asymmetric endpoints.
+  assert.deepEqual(
+    Array.from({ length: 8 }, (_, i) => Math.round(value(a, 11 + i, 38) * 255)),
+    [29, 57, 86, 114, 142, 171, 199, 227],
+  )
   assert.equal(value(a, 13, 38), value(a, 42, 14))
   act(d, { op: 'effect', kind: 'stroke', id, reverse: true })
-  assert.ok(value(tile(d), 11, 38) < 0.1)
+  const reversed = tile(d)
+  assert.deepEqual(
+    Array.from({ length: 8 }, (_, i) => Math.round(value(reversed, 11 + i, 38) * 255)),
+    [226, 198, 169, 141, 113, 84, 56, 28],
+  )
   act(d, { op: 'effect', kind: 'stroke', id, color: '#1684ff' })
   const e = locate(round(d), id).l.effects.stroke[0]
   assert.equal(e.fillType, 'color')

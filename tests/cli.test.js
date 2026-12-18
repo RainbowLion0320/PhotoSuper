@@ -40,6 +40,49 @@ function fixture(t) {
   return { dir, at, run }
 }
 
+test('CLI and MCP expose editable shape redraws and distinguish the preview from its cached layers', async (t) => {
+  const { staleShape } = await import('./stale-shape.js')
+  const { dir, at, run } = fixture(t)
+  const input = 'cached.psb', original = Buffer.from(staleShape(true))
+  writeFileSync(at(input), original)
+  assert.equal(run(['compare', input]).metrics.max, 0)
+  const result = run(['compare', input, '--redraw-shapes', '-o', 'delta.png'])
+  assert.equal(result.kind, 'shapes')
+  assert.deepEqual(result.shapes, { layers: 2, visible: 1, cached: 2 })
+  assert.equal(result.metrics.max, 255)
+  assert.equal(decodePng(readFileSync(at('delta.png'))).width, 64)
+  run(['compare', input, '--redraw-shapes', '--against', input], { error: 'INVALID_ARGUMENT' })
+  assert.deepEqual(run(['operations', '--op', 'shape', '--field', 'dashUnit']).schema.enum, ['pixels', 'width'])
+  const client = new Client({ name: 'shape-redraw', version: '1' })
+  await client.connect(new StdioClientTransport({ command: process.execPath, args: [entry, 'mcp', '--root', dir] }))
+  try {
+    const call = params => client.callTool({ name: 'photosuper_compare', arguments: { input, ...params } })
+    const comparison = await call({ redrawShapes: true })
+    assert.ok(!comparison.isError, comparison.content[0].text)
+    assert.deepEqual(comparison.structuredContent.metrics, result.metrics)
+    assert.deepEqual(comparison.structuredContent.shapes, result.shapes)
+    assert.equal(comparison.content[1].type, 'image')
+    assert.ok((await call({ against: input, redrawShapes: true })).isError)
+    const shape = {
+      op: 'shape', name: 'Edge', kind: 'rectangle', x: 7.25, y: 4.75,
+      width: 72.375, height: 48, strokeWidth: 3, dashes: [4, 2], dashUnit: 'width', alignPixels: true,
+    }
+    const edit = await client.callTool({
+      name: 'photosuper_new',
+      arguments: { width: 92, height: 76, ops: [shape], output: 'new.psd' },
+    })
+    assert.ok(!edit.isError, edit.content[0].text)
+    const v = run(['inspect', 'new.psd']).layers.find(l => l.vector).vector
+    assert.equal(v.alignPixels, true)
+    assert.equal(v.dashUnit, 'width')
+    assert.deepEqual(v.dashPreview.pattern, [12, 6])
+    assert.equal(run(['compare', 'new.psd', '--redraw-shapes']).metrics.max, 0)
+    assert.deepEqual(readFileSync(at(input)), original)
+  } finally {
+    await client.close()
+  }
+})
+
 test('CLI and MCP rebuild a placeholder PSD while leaving the source unchanged', async (t) => {
   const { placeholder } = await import('./rebuild-preview.js')
   const { dir, at, run } = fixture(t)
@@ -67,6 +110,47 @@ test('CLI and MCP rebuild a placeholder PSD while leaving the source unchanged',
     assert.deepEqual(readFileSync(at('mcp.psd')), readFileSync(at('cli.psd')))
     assert.deepEqual(readFileSync(at(input)), bytes)
     assert.equal(run(['inspect', 'mcp.psd']).previewState, undefined)
+    const { absentText } = await import('./preview-recovery.js')
+    const typeBytes = Buffer.from(absentText())
+    writeFileSync(at('title.psd'), typeBytes)
+    const restore = { input: 'title.psd', ops: [{ op: 'rebuildComposite', restoreText: true }] }
+    assert.equal(run(['inspect', restore.input]).previewState, 'text')
+    const preview = await call({ ...restore, dryRun: true })
+    assert.ok(!preview.isError, preview.content[0].text)
+    assert.ok(decodePng(Buffer.from(preview.content[1].data, 'base64')).data.some((v) => v < 80))
+    const title = await call({ ...restore, output: 'restored.psd' })
+    assert.ok(!title.isError, title.content[0].text)
+    const inspectTitle = run(['inspect', 'restored.psd'])
+    assert.equal(inspectTitle.previewState, undefined)
+    assert.equal(inspectTitle.layers.find((l) => l.type === 'text').text, 'Format 9g')
+    const inputs = [input, restore.input, 'restored.psd']
+    const plan = run(['migrate', ...inputs, '--rebuild-previews', 'flagged', '--restore-text', '--dry-run'])
+    assert.equal(plan.summary.rebuiltPreviews, 2)
+    assert.equal(plan.summary.restoredText, 1)
+    assert.equal(plan.files[2].unchanged, true)
+    const archive = await client.callTool({
+      name: 'photosuper_migrate',
+      arguments: { inputs, rebuildPreviews: 'flagged', restoreText: true, output: 'fixed.zip' },
+    })
+    assert.ok(!archive.isError, archive.content[0].text)
+    assert.deepEqual(archive.structuredContent.summary, plan.summary)
+    assert.equal(archive.structuredContent.files[1].previewRepair.readback.max, 0)
+    const again = run(['migrate', 'fixed.zip', '--rebuild-previews', 'flagged', '--dry-run'])
+    assert.equal(again.archive.verified, 3)
+    assert.equal(again.summary.rebuiltPreviews, 0)
+    writeFileSync(at('edge.psd'), absentText(false, 0))
+    const fit = run(['migrate', 'edge.psd', '--rebuild-previews', 'flagged', '--fit-missing-text', '--dry-run'])
+    assert.deepEqual(fit.files[0].previewRepair.placement, { clipped: 0, moved: 1 })
+    const titled = await call({ input: 'edge.psd', ops: [{ op: 'rebuildComposite', restoreText: 'fit' }],
+      output: 'fit.psd' })
+    assert.ok(!titled.isError, titled.content[0].text)
+    const batch = await client.callTool({
+      name: 'photosuper_migrate',
+      arguments: { inputs: ['edge.psd'], rebuildPreviews: 'flagged', restoreText: 'fit', dryRun: true },
+    })
+    assert.ok(!batch.isError, batch.content[0].text)
+    assert.deepEqual(batch.structuredContent.files[0].previewRepair.placement, { clipped: 0, moved: 1 })
+    assert.deepEqual(readFileSync(at(restore.input)), typeBytes)
   } finally {
     await client.close()
   }

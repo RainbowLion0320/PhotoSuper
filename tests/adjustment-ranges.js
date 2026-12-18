@@ -73,7 +73,22 @@ function rgbSeries(depth) {
     return cv
   }
   const rgb = ramp()
+  function overlap(control, first, second, last) {
+    const settings = {}
+    for (const [zone, amount, a, b, c, d] of [
+      ['reds', first, 72, 105, 141, 185],
+      ['yellows', second, 50, 93, 136, 162],
+      ['greens', last, 28, 78, 130, 208],
+    ]) {
+      settings[zone + '.' + control] = amount
+      for (const [key, value] of Object.entries({ a, b, c, d })) settings[zone + '.' + key] = value
+    }
+    return settings
+  }
   const values = {
+    overlaplight: overlap('lightness', 90, 79, -34),
+    overlapdark: overlap('lightness', -89, -90, 51),
+    overlapsat: overlap('saturation', -95, -82, 29),
     gradstack: {
       'master.hue': 57,
       'master.lightness': -19,

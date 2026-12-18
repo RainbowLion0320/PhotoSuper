@@ -126,8 +126,18 @@ export async function largeIndex(source, signal) {
   s.assets = await readResources(get, s.resources + 4, s.layerMask)
   const version = s.assets.find((r) => r.standard && r.id === 1057 && r.length >= 5)
   if (version) {
-    const b = await get(version.data, 5)
+    // Region rendering also needs the original reader generation. Keep
+    // the optional Unicode strings bounded, even on a malformed record.
+    const b = await get(version.data, Math.min(version.length, 1024))
     s.noComposite = view(b).getUint32(0) === 1 && b[4] === 0
+    if (b.length >= 13 && view(b).getUint32(0) === 1) {
+      const pos = 9 + 2 * view(b).getUint32(5)
+      if (pos + 4 <= b.length) {
+        const end = pos + 4 + 2 * view(b).getUint32(pos)
+        if (end <= b.length)
+          s.versionInfo = { readerName: new TextDecoder('utf-16be').decode(b.subarray(pos + 4, end)) }
+      }
+    }
   }
   s.info = s.layerMask + field
   s.infoEnd = s.info === s.composite ? s.info : await endOf(s.info, s.composite, psb)

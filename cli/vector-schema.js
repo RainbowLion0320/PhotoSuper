@@ -144,6 +144,8 @@ const mask = {
 const patternId = z.string().min(1).max(255).optional()
 export const shapeFields = {
   ...mask,
+  alignPixels: z.boolean().optional()
+    .describe('Align the painted shape to pixel edges without moving its editable anchor points (PSD sn2P).'),
   color: solid.optional(),
   gradient: liveGradient,
   patternId,
@@ -164,7 +166,8 @@ export const shapeFields = {
   strokePatternLinked: flag,
   strokeWidth: dash.optional(),
   strokeOpacity: fraction.optional(),
-  strokeMode: z.enum(blendModes).optional(),
+  strokeMode: z.enum(blendModes).optional()
+    .describe('Native shape stroke setting. Photoshop retains this value but paints the stroke separately. Use the layer blend mode for visible blending.'),
   position: z.enum(strokePositions).optional(),
   cap: z.enum(strokeCaps).optional(),
   join: z.enum(strokeJoins).optional(),
@@ -174,10 +177,12 @@ export const shapeFields = {
     .max(64)
     .refine((values) => !values.length || values.some((v) => v > 0), '虚线间距不能全为零')
     .describe(
-      'Alternating mark and gap lengths in pixels, such as [8,4]. Use [] for solid. Photoshop discards a lone value. Inspect vector.dashPreview for the effective pattern.',
+      'Alternating marks and gaps, e.g. [8,4]. Use [] for solid. Photoshop discards a lone value. Inspect vector.dashPreview for effective pixels.',
     )
     .optional(),
-  dashOffset: z.number().min(-4096).max(4096).optional(),
+  dashUnit: z.enum(['pixels', 'width']).optional()
+    .describe('Use with dashes. Default pixels. Width multiples follow the stroke width when resized.'),
+  dashOffset: z.number().min(-4096).max(4096).optional().describe('Phase in pixels, independent of dashUnit.'),
 }
 export const maskFields = { ...mask, action: z.enum(['set', 'add', 'remove', 'options']).optional() }
 export const pathFields = {

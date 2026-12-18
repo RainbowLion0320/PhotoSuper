@@ -28,6 +28,20 @@ function paint(value) {
     textPaint: { Type, Values: Values.slice() } }
 }
 export function decodeTextData(data) {
+  const type = decodePaint(data)
+  // The PSD codec fills absent font references with the normal style's
+  // font. Keep that useful hint distinct from an explicit face. Ignore the
+  // final paragraph terminator if it has a private, empty style run.
+  let length = type.text.length
+  const { RunArray, RunLengthArray } = data.EngineDict.StyleRun
+  for (let i = 0; length > 0 && i < RunArray.length; i++) {
+    if (RunLengthArray[i] > 0 && sheet(RunArray[i]).Font == null) type.implicitFont = true
+    length -= RunLengthArray[i]
+  }
+  return type
+}
+
+function decodePaint(data) {
   const { RunArray: rows, RunLengthArray: lengths } = data.EngineDict.StyleRun
   if (!rows.some((row) => keys.some(([k]) => sheet(row)[k] &&
     (sheet(row)[k].Type !== 1 || !valid(sheet(row)[k]))))) return decode(data)

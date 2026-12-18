@@ -42,7 +42,7 @@ export function protectionPlan(doc, photoshop = photoshopRisks(doc)) {
     if (doc.layers[i + 1]?.clipping) count = Math.max(count, i + 2)
   }
   let blocked
-  if (!count) blocked = '当前文档没有检测到需要保护的调整层，可直接保存分层稿。'
+  if (!count) blocked = '当前文档没有检测到需要保护的图层，可直接保存分层稿。'
   else if (!canSaveAppearance(doc)) blocked = '需要完整且可编辑的 RGB、灰度、CMYK 或 Lab 文档。'
   else if (board) blocked = '保护范围包含画板。请先将相应画板导出为独立文档。'
   else if (doc.videoMode || doc.frameMode || doc.framesBlocked || doc.timelineBlocked)
@@ -88,9 +88,11 @@ export function protectedCopy(source) {
   const { blocked, ...plan } = protectionPlan(source)
   check(!blocked, blocked)
   const doc = snapshot(source)
-  const { id, child, cached, previews } = packForDelivery(doc, plan.count, protectedName)
+  const name = plan.photoshop.some((r) => r.code === 'gradientStopLimit')
+    ? '兼容图层 · 请用 PhotoSuper 编辑内容' : protectedName
+  const { id, child, cached, previews } = packForDelivery(doc, plan.count, name)
   const layer = doc.layers[0]
-  check(layer.id === id && layer.placedLayer, '未能建立调整层智能对象')
+  check(layer.id === id && layer.placedLayer, '未能建立兼容图层智能对象')
   mapComps(source, doc, layer)
   const file = assetById(doc, layer.placedLayer.id)
   const inner = photoshopRisks(child)
@@ -103,7 +105,7 @@ export function protectedCopy(source) {
           r.id === plan.photoshop[i].id &&
           r.code === plan.photoshop[i].code,
       ),
-    '调整层未能完整移入智能对象，已取消生成副本',
+    '相关图层未能完整移入智能对象，已取消生成副本',
   )
   return {
     doc,

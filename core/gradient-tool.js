@@ -1,13 +1,13 @@
 import { check, number } from './surface.js'
 import { gradientFill } from './shape-edit.js'
-import { paintBounds } from './fills.js'
+import { gradientPaintBounds } from './fills.js'
 import { packedSelection } from './selection-mask.js'
 
 // Photoshop stores gradients relative to a rectangle. The length of a 100%
 // ramp is the chord through its center in the selected direction. For radial,
 // reflected and diamond fills the drag starts at the center, not the edge.
 function box(d, l, align) {
-  return align === false || !l ? { x: 0, y: 0, w: d.width, h: d.height } : paintBounds(l, d)
+  return align === false || !l ? { x: 0, y: 0, w: d.width, h: d.height } : gradientPaintBounds(l, d)
 }
 function chord(b, theta) {
   return Math.min(b.w / (Math.abs(Math.cos(theta)) || 1e-12), b.h / (Math.abs(Math.sin(theta)) || 1e-12))

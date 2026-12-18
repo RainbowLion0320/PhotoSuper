@@ -7,7 +7,7 @@ const cross = (x, y, u, v) => x * v - y * u
 const distance = (a, b) => Math.hypot(b.x - a.x, b.y - a.y)
 const same = (a, b) => Math.abs(a.x - b.x) < fuzz && Math.abs(a.y - b.y) < fuzz
 const key = (p) => Math.round(p.x / fuzz) + ',' + Math.round(p.y / fuzz)
-function flattenPath(path) {
+function flattenPath(path, component) {
   const points = []
   let bad = false
   const add = (x, y, curve, t) => {
@@ -15,7 +15,7 @@ function flattenPath(path) {
       bad = true
       return
     }
-    const p = curve ? { x, y, curve, t } : { x, y }
+    const p = curve ? { x, y, curve, t, component } : { x, y, component }
     if (!points.length || !same(points.at(-1), p)) points.push(p)
     // After an 8.24 path round trip a root can land a fraction of an
     // ulp short of the anchor. Keep the shared knot, or the following
@@ -86,7 +86,8 @@ function contains(groups, x, y) {
   }
   return prior
 }
-const at = (e, t) => (t === 0 ? e.p : t === 1 ? e.q : { x: e.p.x + e.dx * t, y: e.p.y + e.dy * t })
+const at = (e, t) =>
+  t === 0 ? e.p : t === 1 ? e.q : { x: e.p.x + e.dx * t, y: e.p.y + e.dy * t, cut: true }
 function pieces(edges, groups) {
   const out = new Map()
   let cost = 0
@@ -152,8 +153,8 @@ function resolve(paths) {
   const rings = [],
     groups = [],
     edges = []
-  for (const path of paths) {
-    const points = flattenPath(path)
+  for (const [component, path] of paths.entries()) {
+    const points = flattenPath(path, component)
     if (!points) return
     segments += points.length
     if (segments > 50000) return

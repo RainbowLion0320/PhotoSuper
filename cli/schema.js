@@ -339,7 +339,7 @@ export const operations = z
         ...position,
       }),
       op('metadata', metadataFields),
-      op('rebuildComposite', {}),
+      op('rebuildComposite', { restoreText: z.union([z.boolean(), z.literal('fit')]).optional() }),
       op('checkpoint', {
         action: z.enum(['mark', 'restore', 'remove']),
         name: z.string().trim().min(1).max(255),
@@ -686,7 +686,7 @@ const source = {
 }
 const psdCopy = {
   protectAdjustments: z.boolean().optional().describe(
-    'Embed adjustments at risk in Photoshop and their underlying layers in one smart object. PSD/PSB copies only. Edit its contents in PhotoSuper. Incompatible with appearance.',
+    'Embed at-risk adjustments, gradients with more than 100 color or opacity stops, and their inputs in one smart object. PSD/PSB copies only. Edit its contents in PhotoSuper. Incompatible with appearance.',
   ),
   appearance: z.boolean().optional().describe(
     'PSD/PSB only. Save a separate merged image with the native mode, bit depth, transparency and extra channels. The copy contains no editable source layers. Omit to keep layers.',
@@ -993,6 +993,9 @@ export const commands = {
     assets: z.array(path).max(16384).optional(),
     preset: path.optional(),
     previews: z.boolean().optional(),
+    rebuildPreviews: z.enum(['flagged', 'all']).optional().describe('Rebuild suspect or all eligible merged previews.'),
+    restoreText: z.union([z.boolean(), z.literal('fit')]).optional()
+      .describe('Restore missing text in place (true) or fit clipped text to the page (fit).'),
     protectAdjustments: z.boolean().optional(),
     workingProfile: path.optional().describe('Temporary ICC/PSD/CSF for untagged CMYK.'),
     output: path.optional(),
@@ -1039,6 +1042,8 @@ export const commands = {
   }),
   compare: z.strictObject({
     ...source,
+    redrawShapes: z.boolean().optional()
+      .describe('Compare ordinary layers with a redraw from live paths, fills and strokes. Use without against.'),
     against: path
       .optional()
       .describe('Second image or PSD. Omit to compare embedded composite to reconstructed layers.'),

@@ -1,6 +1,22 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { vibrance } from '../core/color-adjust.js'
+import { profileOf } from '../core/color-profile.js'
+
+test('Vibrance observes the document transfer curve in shadows and highlights', () => {
+  const settings = { vibrance: -6, saturation: 2 }
+  for (const [name, black, red] of [
+    ['srgb', 1, 216], ['adobe-rgb', 5, 216], ['dci-p3', 6, 216],
+    ['display-p3', 1, 216], ['linear-srgb', 0, 217], ['prophoto-rgb', 2, 216],
+  ]) {
+    const transform = vibrance(settings, 8, { profile: profileOf(name) })
+    const out = []
+    transform(out, 16 / 255, 0, 0)
+    assert.deepEqual(out.map((x) => Math.round(x * 255)), [16, black, black], name)
+    transform(out, 216 / 255, 112 / 255, 112 / 255)
+    assert.deepEqual(out.map((x) => Math.round(x * 255)), [red, 116, 116], name)
+  }
+})
 
 // Original RGB words and the host's recomposed 16-bit merge. Includes
 // both sides of the hue wrap, the skin transition and near-black colors.

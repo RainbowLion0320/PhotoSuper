@@ -15,9 +15,11 @@ import { verifyAssets } from './linked-data.js'
 import { verifyFilters } from './filter-resources.js'
 import { smartDifference } from './smart-record.js'
 import { pathDifference, vectorDifference } from './vector-audit.js'
+import { shapeView } from './shape-redraw.js'
 import { typeDifference } from './type-audit.js'
 import { check } from './surface.js'
 import { compareCanvases } from './difference.js'
+import { restorableText, textPlacement } from './preview-source.js'
 
 // Native time and angle values are rational or doubles. Key objects can
 // be decoded in a different field order and include defaults.
@@ -283,11 +285,24 @@ export function verifyReopened(doc, reopened) {
   return reopened
 }
 
-export function auditCanvases(doc, kind = 'layers', other = null) {
+export function auditCanvases(doc, kind = 'layers', other = null, restoreText = false) {
+  if (kind === 'shapes') {
+    check(!doc.missingLayers, '原稿缺少图层数据，无法对照形状。')
+    const { view, shapes } = shapeView(doc)
+    check(shapes.layers, '文稿没有形状或填充图层。')
+    check(shapes.visible, '形状和填充图层都已隐藏，请先显示要对照的图层。')
+    return {
+      a: renderDocument({ ...doc, recompose: true }),
+      b: renderDocument(view),
+      labels: ['常规图层合成', '形状和填充重绘'],
+      shapes,
+    }
+  }
   if (kind === 'rebuild') {
     const next = snapshot(doc)
-    applyOperation(next, { op: 'rebuildComposite' })
-    return { a: renderDocument(doc), b: renderDocument(next), labels: ['当前预览', '按图层重绘'] }
+    applyOperation(next, { op: 'rebuildComposite', restoreText })
+    const placement = restoreText ? textPlacement(restorableText(doc), next) : undefined
+    return { a: renderDocument(doc), b: renderDocument(next), labels: ['当前预览', '按图层重绘'], placement }
   }
   if (kind === 'compare') {
     check(other, '请指定第二份文档')
@@ -332,7 +347,7 @@ export function auditCanvases(doc, kind = 'layers', other = null) {
 
 export function compareDocument(doc, options = {}) {
   const { kind, other, tolerance = 2, gain = 4 } = options
-  const pair = auditCanvases(doc, kind, other)
+  const pair = auditCanvases(doc, kind, other, options.restoreText)
   const difference = options.difference === false ? undefined : surface(pair.a.width, pair.a.height)
   const metrics = compareCanvases(pair.a, pair.b, { difference, gain, tolerance })
   return { ...pair, difference, metrics }

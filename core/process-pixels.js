@@ -11,6 +11,7 @@ import { compositePlanes, unpackRows, encodePlane, assembledPlanes } from './mer
 import { layerBytes, unchangedPixels } from './pixel-preservation.js'
 import { scanPSD } from './preserve.js'
 import { photoshopWord } from './precision-word.js'
+import { paperWord } from './word-blend.js'
 import { straightData, capturedData } from './precision.js'
 
 const sources = new WeakMap(),
@@ -196,8 +197,12 @@ export function separate(a, b, canvas = null, layer = null, hidden = false) {
   return a
 }
 
-const paperSample = (v, coverage, max) => Math.round((1 - (1 - clamp01(v)) * coverage) * max)
-const axisSample = (v, coverage, max, white) => Math.round(white + (clamp01(v) * max - white) * coverage)
+const paperSample = (v, coverage, max) =>
+  max === 65535 && coverage > 0 && coverage < 1
+    ? paperWord(Math.round(clamp01(v) * max), Math.round(coverage * max))
+    : Math.round((1 - (1 - clamp01(v)) * coverage) * max)
+const axisSample = (v, coverage, max, white) =>
+  white === max ? paperSample(v, coverage, max) : Math.round(white + (clamp01(v) * max - white) * coverage)
 
 export function showInks(a, codec, depth = 0) {
   const p = [0, 0, 0]
@@ -222,9 +227,9 @@ export function showInks(a, codec, depth = 0) {
         p,
       )
     } else codec.decode(1 - a[i], 1 - a[i + 1], 1 - a[i + 2], 1 - a.black[j], p)
-    a[i] = clamp01(p[0] / 255)
-    a[i + 1] = clamp01(p[1] / 255)
-    a[i + 2] = clamp01(p[2] / 255)
+    // Quantize a byte preview directly from the ICC result. Storing it
+    // in a normalized float first can shift a half-step across the tie.
+    for (let k = 0; k < 3; k++) a[i + k] = clamp01((depth === 8 ? Math.round(p[k]) : p[k]) / 255)
   }
   delete a.black
   return a
@@ -238,6 +243,29 @@ export function processOutput(doc) {
   const planes = Array.from({ length: doc.mode === 'Lab' ? 3 : 4 }, () => new Type(width * height))
   return { width, height, data: new Type(width * height * 4), process: planes }
 }
+// A full-coverage source can be checked one plate at a time. A
+// projected, edited or foreign canvas must take the normal paint path.
+export function originalInks(doc, canvas, layer = false) {
+  const source = canvas && sources.get(canvas)
+  if (!matchesSource(source, doc) || !source.scan || Boolean(source.record) !== layer || source.map ||
+      source.width !== doc.width || source.height !== doc.height) return
+  return decode(source)
+}
+
+// Merged ink plates already include their paper matte. Reading them
+// through straight color and applying paperWord a second time can lose a
+// file bit, particularly when a non-grid plate shares a grid alpha.
+export function storedInks(doc, canvas) {
+  const decoded = originalInks(doc, canvas)
+  if (!decoded) return
+  const { plates, max } = decoded
+  const result = processOutput(doc)
+  for (let k = 0; k < result.process.length; k++) result.process[k].set(plates[k])
+  const alpha = plates[4]
+  for (let j = 0; j < doc.width * doc.height; j++) result.data[j * 4 + 3] = alpha ? alpha[j] : max
+  return result
+}
+
 export function captureInks(out, b, a) {
   const max = out.data.BYTES_PER_ELEMENT === 2 ? 65535 : 255
   const [c, m, y, k] = out.process

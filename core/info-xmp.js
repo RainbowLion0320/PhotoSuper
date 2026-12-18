@@ -207,6 +207,50 @@ const gpsTag = (k) => {
   const [uri, n] = pair(k)
   return (uri === ns.exif || uri === ns.exifEX || uri === ns.Iptc4xmpExt) && n.startsWith('GPS')
 }
+// For local round-trip comparisons only. A third-party exporter can
+// write "Adobe Photoshop" in VersionInfo. Preserve that metric and
+// separately classify the last recorded XMP history event. No raw XMP
+// or arbitrary software string belongs in a diagnostic report.
+function toolFamily(value) {
+  const name = value?.trim()
+  if (!name) return
+  const families = ['Adobe Photoshop', 'Affinity Designer', 'Affinity Photo']
+  return families.find(prefix => name === prefix || name.startsWith(prefix + ' ')) || 'Other'
+}
+function lastEventTool(descriptions) {
+  const history = descriptions.flatMap(n => n.children.filter(c => is(c, 'xmpMM:History')))
+  if (history.length !== 1) return
+  const sequence = history[0].children[0]
+  if (!is(sequence, 'rdf:Seq')) return
+  const last = sequence.children.filter(n => is(n, 'rdf:li')).at(-1)
+  if (!last) return
+  const event = last.children.find(n => is(n, 'rdf:Description')) || last
+  const agent = n => n.local === 'softwareAgent' &&
+    n.uri === 'http://ns.adobe.com/xap/1.0/sType/ResourceEvent#'
+  return toolFamily(Object.values(event.attributes).find(agent)?.value || event.children.find(agent)?.text)
+}
+export function xmpSoftware(input) {
+  if (!(input instanceof Uint8Array) || input.length > cap) return
+  try {
+    const { rdf } = tree(encoding(input).xml)
+    const descriptions = rdf.children.filter(
+      (n) => is(n, 'rdf:Description') && !attr(n, 'rdf:about') && !attr(n, 'rdf:nodeID'),
+    )
+    // Photoshop CS3 often recorded only a CreatorTool. A creation
+    // program is not evidence about which program last saved the file.
+    const creators = descriptions.flatMap(n => [
+      attr(n, 'xmp:CreatorTool'),
+      ...n.children.filter(c => is(c, 'xmp:CreatorTool')).map(simple),
+    ]).filter(Boolean)
+    return {
+      historyTool: lastEventTool(descriptions),
+      creatorTool: creators.length === 1 ? toolFamily(creators[0]) : undefined,
+    }
+  } catch {
+    // Unreadable history is not a pixel decoding failure.
+  }
+}
+
 export function parseXmp(input) {
   if (!input) input = new TextEncoder().encode(template)
   check(input instanceof Uint8Array && input.length <= cap, 'XMP 数据包不能超过 16 MiB')

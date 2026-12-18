@@ -2,6 +2,39 @@ import { profileTags } from './color-profile.js'
 import { curveTables, trc } from './color-trc.js'
 import { toLinear } from './colors.js'
 import { needsTypeStory } from './type-kern.js'
+import { mixTypeLevel, nativeTypeLight } from './type-light.js'
+
+// A few writers unpremultiply an 8-bit type stencil with a float32
+// reciprocal and then truncate. Even fully saturated ink can come back
+// as 254 on an edge. Require the complete channel to follow that rule,
+// including an opaque reference and at least two distinct affected alphas.
+const stencilMasks = new WeakMap()
+function saturatedChannels(data) {
+  let possible = 7, opaque = false
+  const affected = new Set()
+  for (let i = 0; i < data.length; i += 4) {
+    const a = data[i + 3]
+    if (!a) continue
+    if (a === 255) opaque = true
+    const v = Math.floor(Math.fround(Math.fround(255 / a) * a))
+    if (v === 254) affected.add(a)
+    for (let k = 0; k < 3; k++) if (data[i + k] !== v) possible &= ~(1 << k)
+    if (!possible) return 0
+  }
+  return opaque && affected.size >= 2 ? possible : 0
+}
+export function restoreTextPrimaries(text, raw, src) {
+  const data = raw?.data
+  if (!src || data?.BYTES_PER_ELEMENT !== 1) return
+  if (!stencilMasks.has(data)) stencilMasks.set(data, saturatedChannels(data))
+  const mask = stencilMasks.get(data)
+  if (!mask) return
+  const ink = text.style?.fillColor || text.styleRuns?.[0]?.style?.fillColor
+  for (const [k, key] of ['r', 'g', 'b'].entries()) {
+    if (!(mask & (1 << k)) || ink?.[key] !== 255) continue
+    for (let i = 0; i < src.length; i += 4) if (src[i + 3]) src[i + k] = 1
+  }
+}
 
 // Text anti-alias coverage is interpolated on a 1.45 power scale in
 // 8/16-bit RGB documents with a live document text engine. The layer's
@@ -9,25 +42,29 @@ import { needsTypeStory } from './type-kern.js'
 // (ICC.1:2022 curv and para), including nonuniform per-channel tables.
 const max = 32768
 const tables = new Map([
-  [1.45, new WeakMap()],
-  [1.1, new WeakMap()],
+  [1.45, { 8: new WeakMap(), 16: new WeakMap() }],
+  [1.1, { 8: new WeakMap(), 16: new WeakMap() }],
 ])
 const fallback = {}
-function getTables(profile, gamma = 1.45) {
-  const cache = tables.get(gamma)
+function getTables(profile, gamma = 1.45, depth = 8) {
+  const cache = tables.get(gamma)?.[depth]
   if (!cache) return
   const key = profile?.bytes || fallback
   if (cache.has(key)) return cache.get(key)
   let table
-  if (!profile || profile.id === 'srgb') {
-    table = new Array(3).fill(curveTables(toLinear, gamma))
+  const transfer = (bytes) => {
+    const measured = gamma === 1.45 && nativeTypeLight(bytes, depth)
+    return measured || curveTables(bytes ? trc(bytes) : toLinear, gamma)
+  }
+  if (!profile) {
+    table = new Array(3).fill(transfer())
   } else if (profile.matrix && profile.bytes) {
     const tags = profileTags(profile.bytes)
     const channels = new Map()
     const lut = ['rTRC', 'gTRC', 'bTRC'].map((name) => {
       const bytes = tags.get(name)
       if (!bytes) return
-      if (!channels.has(bytes.byteOffset)) channels.set(bytes.byteOffset, curveTables(trc(bytes), gamma))
+      if (!channels.has(bytes.byteOffset)) channels.set(bytes.byteOffset, transfer(bytes))
       return channels.get(bytes.byteOffset)
     })
     if (lut.every(Boolean)) table = lut
@@ -60,8 +97,8 @@ export function textColors(doc, layer) {
   if (doc.mode !== 'RGB' || doc.depth === 32 || !liveType(layer)) return
   // New files receive a modern shared text engine at save time. Use
   // its blend rule on their first render as well as after reopening.
-  if (doc.localTextOnly && !doc.txtCache && !doc.textDocument && !storyIn(doc.layers)) return
-  return getTables(doc.profile, doc.textGamma ?? (doc.textDocument?.modern === false ? 0 : 1.45))
+  if (doc.localTextOnly && doc.textGamma == null && !doc.txtCache && !doc.textDocument && !storyIn(doc.layers)) return
+  return getTables(doc.profile, doc.textGamma ?? (doc.textDocument?.modern === false ? 0 : 1.45), doc.depth)
 }
 function at(table, sample) {
   const index = Math.min(max, Math.max(0, sample * max))
@@ -69,8 +106,10 @@ function at(table, sample) {
   return i === max ? table[max] : table[i] + (index - i) * (table[i + 1] - table[i])
 }
 export function textMix(curves, channel, bg, fg, t) {
-  if (t >= 1 || bg === fg) return fg
+  if (t >= 1) return fg
   if (t <= 0) return bg
+  if (curves[channel].scale) return mixTypeLevel(curves[channel], bg, fg, t)
+  if (bg === fg) return fg
   const { input, output } = curves[channel]
   const a = at(input, bg)
   return at(output, a + (at(input, fg) - a) * t)
@@ -85,14 +124,14 @@ export function readTextGamma(doc, layers, refresh = []) {
     doc.mode !== 'RGB' ||
     (doc.depth !== 8 && doc.depth !== 16) ||
     !doc.composite ||
-    !doc.textDocument ||
+    (!doc.textDocument && !doc.localTextOnly) ||
     doc.versionInfo?.hasRealMergedData === false
   )
     return
   const gamma = [0, 1.1, 1.45],
     regular = [0, 0, 0],
     special = []
-  const curves = gamma.map((x) => getTables(doc.profile, x))
+  const curves = gamma.map((x) => getTables(doc.profile, x, doc.depth))
   if (!curves[1] || !curves[2]) return
   let budget = 8
   const context = doc.composite.getContext('2d')
@@ -182,7 +221,7 @@ export function readTextGamma(doc, layers, refresh = []) {
   const setting = decision(regular)
   for (const { layer, votes } of special) {
     const stored = decision(votes)
-    const expected = liveType(layer) ? (setting ?? (doc.textDocument.modern ? 1.45 : 0)) : 0
+    const expected = liveType(layer) ? (setting ?? (doc.textDocument?.modern ? 1.45 : 0)) : 0
     if (stored != null && stored !== expected) refresh.push(layer.id)
   }
   return setting

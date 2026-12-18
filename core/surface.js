@@ -11,10 +11,12 @@ export function number(v, min = -100000, max = 100000, int = false) {
   )
   return v
 }
+export const maxCanvasSide = 16384
+export const maxCanvasPixels = 40_000_000
 export function dimensions(w, h) {
-  number(w, 1, 16384, true)
-  number(h, 1, 16384, true)
-  check(w * h <= 40_000_000, '单张画布最多 4000 万像素')
+  number(w, 1, maxCanvasSide, true)
+  number(h, 1, maxCanvasSide, true)
+  check(w * h <= maxCanvasPixels, '单张画布最多 4000 万像素')
 }
 export function surface(w, h) {
   dimensions(w, h)

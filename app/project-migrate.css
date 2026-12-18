@@ -31,6 +31,10 @@
 .projectMigrate fieldset:disabled { opacity: .65 }
 .projectMigrate section { padding: 13px 0; border-bottom: 1px solid #393a40 }
 .projectMigrate section label + label { margin-top: 10px }
+.projectMigrate .pmRebuild { display: flex; align-items: center; gap: 10px }
+.projectMigrate .pmRebuild select { min-width: 0; flex: 1; height: 30px }
+.projectMigrate [data-restore-label][hidden],
+.projectMigrate [data-placement-label][hidden] { display: none }
 .projectMigrate section [data-protect-info] { margin-bottom: 0 }
 .projectMigrate [data-press] .proofLoad { margin-top: 0; justify-content: flex-start; flex-wrap: wrap }
 .projectMigrate [data-press] .localProfiles { display: grid; margin-top: 8px }
@@ -88,9 +92,10 @@
 }
 @media (max-width: 540px) {
  .pmBody { display:flex; flex-direction:column; overflow:auto }
- .projectMigrate fieldset { overflow:visible }
- .projectMigrate .pmResults { min-height:280px }
- .projectMigrate footer span { display: none }
- .projectMigrate footer:has([data-dry][hidden]) span { display:block }
- .projectMigrate footer { justify-content:flex-end }
+ .projectMigrate fieldset { overflow:visible; flex: none; border: none }
+ .projectMigrate .pmResults { flex: none; height: min(53vh, 420px); min-height: 240px }
+ .projectMigrate.pmComplete .pmResults { order: -1 }
+ .projectMigrate footer { flex-wrap: wrap; justify-content:flex-end }
+ .projectMigrate footer span { flex: 0 0 100%; overflow: auto; max-height: 4.5em }
+ .projectMigrate footer:has([data-dry][hidden]) span { flex: 1 }
 }

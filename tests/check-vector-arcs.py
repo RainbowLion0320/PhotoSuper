@@ -42,8 +42,8 @@ def check(root):
     totals["exact"] = sum(r["peak"] == 0 for r in rows)
     totals["peak"] = max(r["peak"] for r in rows)
     print(len(keys), len(rows), totals)
-    assert totals["samples"] == 23372032 and totals["exact"] >= 35
-    assert totals["total"] <= 68000 and totals["above2"] <= 8800 and totals["peak"] <= 31
+    assert totals["samples"] == 23372032 and totals["exact"] >= 48
+    assert totals["total"] <= 61496 and totals["above2"] <= 8330 and totals["peak"] <= 31
     result = json.dumps(dict(summary=totals, results=rows), indent=2)
     (root / "verified.json").write_text(result, encoding="utf-8")
 

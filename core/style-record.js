@@ -82,6 +82,7 @@ export function styleOrigin(layer, record, bytes) {
   const blocks = record.blocks.filter((t) => styleTags.includes(t.key))
   const old = record.blocks.filter((t) => t.key === 'lrFX')
   const body = styleBody(bytes, blocks[0])
+  const legacy = styleBody(bytes, old[0])
   const legacyBevel = !body && old.length === 1 && layer.effects.bevel
   if (legacyBevel && legacyBevel.size?.value > 0) {
     // lrFX stores absolute depth, whereas the live style uses a
@@ -101,7 +102,8 @@ export function styleOrigin(layer, record, bytes) {
     initial: layer.effects,
     key: blocks[0]?.key,
     body,
-    legacy: styleBody(bytes, old[0]),
+    legacy,
+    opacityTies: blocks.length === 1 && old.length === 1 ? opacityTies(layer.effects, legacy) : undefined,
     ambiguous: blocks.length > 1 || old.length > 1,
   }
 }
@@ -269,6 +271,38 @@ export function legacyEntries(bytes) {
   }
   return { rows, tail: bytes.subarray(p) }
 }
+
+// Two Photoshop encoders can write the same 50% in lfx2 but 127 or 128
+// in lrFX. Only the exact half-step is ambiguous. Never let a stale
+// legacy style override the descriptor or pick a slot in a multi-effect.
+// Offsets include the 12-byte block header and 4-byte version.
+const opacityFields = [
+  ['bevel', 'bevl', 67, 65, 'highlightOpacity'],
+  ['bevel', 'bevl', 67, 66, 'shadowOpacity'],
+  ['dropShadow', 'dsdw', 50, 52, 'opacity'],
+  ['innerShadow', 'isdw', 50, 52, 'opacity'],
+  ['outerGlow', 'oglw', 42, 43, 'opacity'],
+  ['innerGlow', 'iglw', 42, 43, 'opacity'],
+  ['solidFill', 'sofi', 35, 34, 'opacity'],
+]
+function opacityTies(effects, legacy) {
+  let rows, result
+  try {
+    rows = legacyEntries(legacy).rows
+  } catch {
+    return // Leave a malformed optional block opaque.
+  }
+  for (const [kind, key, enabled, at, field] of opacityFields) {
+    const row = rows.get(key)
+    const entries = items(effects[kind])
+    if (!row?.[enabled] || entries.length !== 1 || entries[0]?.enabled === false) continue
+    if (entries[0]?.[field] * 255 !== row[at] + 0.5) continue
+    result ??= {}
+    result[kind] ??= {}
+    result[kind][field] = row[at]
+  }
+  return result
+}
 function mergeLegacy(effects, source) {
   const after = legacyBytes(effects)
   if (!source?.legacy) return after
@@ -276,6 +310,17 @@ function mergeLegacy(effects, source) {
   const out = new Map(orig.rows)
   const a = legacyEntries(legacyBytes(source.initial)).rows,
     b = legacyEntries(after).rows
+  // A changed percentage can round to the same modern byte as before.
+  // Still replace the legacy byte when the original rounded down.
+  if (source.opacityTies)
+    for (const [kind, key, , at, field] of opacityFields) {
+      const byte = source.opacityTies[kind]?.[field]
+      if (byte != null && a.has(key)) {
+        a.get(key)[at] = byte
+        if (b.has(key) && items(effects[kind])[0]?.[field] * 255 === byte + 0.5)
+          b.get(key)[at] = byte
+      }
+    }
   for (const [key, fields] of Object.entries(widths)) {
     const before = a.get(key),
       fresh = b.get(key),

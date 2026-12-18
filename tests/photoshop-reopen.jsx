@@ -45,6 +45,22 @@
         var target = new File(to.fullName + '/' + f.name.replace(/\.[a-z]+$/, '.psd'));
         if (target.exists) throw Error('Output exists');
         d.saveAs(target, opts, true, Extension.LOWERCASE);
+        if (/^(edge-)?(type|baseline|oversize|tilted|bottom)-cache\.(psd|psb)$/.test(f.name)) {
+          d.close(SaveOptions.DONOTSAVECHANGES);
+          d = null;
+          d = app.open(target);
+          if (d.layers[0].kind !== LayerKind.TEXT || d.layers[0].textItem.contents !== 'Format 9g')
+            throw Error('Expected an editable recovered title');
+          d.layers[0].textItem.contents = 'Updated 3g';
+          var edited = new File(to.fullName + '/edited-' + target.name);
+          if (edited.exists) throw Error('Edited title already exists');
+          d.saveAs(edited, opts, true, Extension.LOWERCASE);
+          d.close(SaveOptions.DONOTSAVECHANGES);
+          d = null;
+          d = app.open(edited);
+          if (d.layers[0].kind !== LayerKind.TEXT || d.layers[0].textItem.contents !== 'Updated 3g')
+            throw Error('Recovered text change missing after Photoshop save');
+        }
         if (/^edge-delivery-/.test(f.name)) {
           d.close(SaveOptions.DONOTSAVECHANGES);
           d = null;

@@ -4,6 +4,7 @@ import { shapeColor, shapeHex, shapeValues } from './shape-color.js'
 import { patternForEdit } from './pattern-tool.js'
 import { patternLinked, hasPattern } from './pattern-origin.js'
 import { paintBounds } from './fills.js'
+import { grayStop } from './gradient-device.js'
 import { blendModes } from './blend.js'
 import {
   frameOf,
@@ -18,6 +19,7 @@ import {
 import { dropVectorMask } from './user-mask.js'
 import { shapePixels, maskCache, unitPixels } from './shape-paint.js'
 import { dashAppearance } from './stroke-pattern.js'
+import { dashPixels } from './units.js'
 
 export const strokePositions = ['inside', 'center', 'outside']
 export const strokeCaps = ['butt', 'round', 'square']
@@ -25,7 +27,12 @@ export const strokeJoins = ['miter', 'round', 'bevel']
 export const gradientStyles = ['linear', 'radial', 'angle', 'reflected', 'diamond']
 export const gradientMethods = ['classic', 'perceptual', 'linear', 'smooth']
 const unit = (value) => ({ units: 'Pixels', value })
-const solid = (d, c, prior) => ({ type: 'color', color: shapeColor(d, c, prior?.color) })
+function solid(d, c, prior) {
+  const color = shapeColor(d, c, prior?.color)
+  // Store a native gray swatch so reopening the file on a workstation
+  // with a different RGB working space cannot recolor the shape.
+  return { type: 'color', color: grayStop(d, color) }
+}
 const keys = (obj, list) => list.split(' ').some((key) => obj[key] !== undefined)
 export function gradientFill(options, source, doc) {
   const g = options
@@ -108,7 +115,21 @@ function choosePaint(d, o, source) {
     '请选择纯色、渐变或图案中的一种',
   )
   if (o.color != null) return solid(d, o.color, source)
-  if (o.gradient != null) return gradientFill(o.gradient, source, d)
+  if (o.gradient != null) {
+    const f = gradientFill(o.gradient, source, d)
+    // Only the Classic ramp interpolates the single gray component.
+    // Keep the original RGB stops for perceptual and linear methods
+    // and leave all imported stop records intact on an unrelated edit.
+    if (d.mode === 'Grayscale' && f.interpolationMethod === 'classic' &&
+        f.colorStops && f.colorStops !== source?.colorStops) {
+      const retained = new Set(source?.colorStops?.map((s) => s.color))
+      for (const s of f.colorStops) if (!retained.has(s.color)) s.color = grayStop(d, s.color)
+    }
+    // Photoshop seeds new dithered fill layers. Effect gradients and
+    // presets store their noise parameters outside the color ramp.
+    if (f.dither && f.type === 'solid' && !source?.dither) f.noisePreSeed ??= 10001
+    return f
+  }
   if (pattern) {
     const old = source?.type === 'pattern' ? source : null
     const ref = d.patterns?.find((v) => v.id === (o.patternId ?? old?.id))
@@ -183,9 +204,11 @@ export function strokeOptions(d, l, o) {
   if (o.cap != null) s.lineCapType = choice(o.cap, strokeCaps)
   if (o.join != null) s.lineJoinType = choice(o.join, strokeJoins)
   if (o.miter != null) s.miterLimit = number(o.miter, 1, 1000)
+  check(o.dashUnit === undefined || o.dashes !== undefined, '请同时提供虚线序列和它的单位')
   if (o.dashes !== undefined) {
     check(Array.isArray(o.dashes) && o.dashes.length <= 64, '虚线最多使用 64 个数值')
-    s.lineDashSet = o.dashes.map((v) => unit(number(v, 0, 4096)))
+    const units = choice(o.dashUnit ?? 'pixels', ['pixels', 'width']) === 'width' ? 'None' : 'Pixels'
+    s.lineDashSet = o.dashes.map((v) => ({ units, value: number(v, 0, 4096) }))
     check(!o.dashes.length || o.dashes.some((v) => v > 0), '虚线间距不能全为零')
   }
   if (o.dashOffset != null) s.lineDashOffset = unit(number(o.dashOffset, -4096, 4096))
@@ -283,6 +306,12 @@ function initialPatternOrigin(d, l) {
   l.referencePoint = { x, y }
   return true
 }
+function alignment(l, o) {
+  if (o.alignPixels === undefined) return false
+  check(l.vectorMask?.paths?.length, '对齐像素需要形状路径')
+  l.usingAlignedRendering = flag(o.alignPixels)
+  return true
+}
 export function newShape(d, o, mask) {
   const l = { type: 'vector', left: 0, top: 0 }
   check(o.kind || o.paths || o.sourcePath != null, '请选择形状或提供路径')
@@ -307,6 +336,7 @@ export function newShape(d, o, mask) {
       }
   }
   geometry(d, l, o)
+  alignment(l, o)
   if (mask) l.mask = mask
   l.vectorFill = choosePaint(d, o)
   if (l.vectorMask) l.vectorStroke = strokeOptions(d, l, o)
@@ -320,6 +350,7 @@ export function editShape(d, l, o, mark) {
   const before =
     hadPattern && l.vectorMask && keys(o, 'x y matrix') && o.operation == null ? paintBounds(l, d) : null
   const geom = geometry(d, l, o)
+  if (alignment(l, o)) mark(l, 'vectorAlignment')
   if (geom) check(!l.protected?.position, '图层位置已锁定')
   const newFill = patternForEdit(d, choosePaint(d, o, l.vectorFill), l.vectorFill)
   if (newFill !== l.vectorFill) {
@@ -330,7 +361,7 @@ export function editShape(d, l, o, mark) {
     keys(
       o,
       strokePaintFields +
-        ' strokeEnabled fillEnabled strokeWidth strokeOpacity strokeMode position cap join miter dashes dashOffset',
+        ' strokeEnabled fillEnabled strokeWidth strokeOpacity strokeMode position cap join miter dashes dashUnit dashOffset',
     )
   ) {
     check(l.vectorMask, '独立填充图层没有可描边的路径')
@@ -355,7 +386,9 @@ export function editShape(d, l, o, mark) {
   }
   if (geom) mark(l, 'vectorMask', 'vectorOrigin')
   if (keys(o, 'invert linked disabled')) mark(l, 'vectorMask')
-  if (fallback(d, l, geom || keys(o, 'invert disabled feather density')) || keys(o, 'density feather'))
+  const repaintMask = geom || keys(o, 'invert disabled feather density alignPixels') ||
+    (l.usingAlignedRendering && l.vectorStroke !== priorStroke)
+  if (fallback(d, l, repaintMask) || keys(o, 'density feather'))
     mark(l, 'mask')
   Object.assign(l, shapePixels(d, l))
   mark(l, 'pixels')
@@ -443,10 +476,12 @@ export function shapeInfo(d, l) {
   if (!l.vectorFill && !l.vectorMask) return
   const s = l.vectorStroke,
     content = paintInfo(s?.content, d)
-  const dashes = s?.lineDashSet?.map((v) => unitPixels(v, d))
+  const relative = s?.lineDashSet?.length && s.lineDashSet.every(v => v.units === 'None')
+  const dashes = relative ? s.lineDashSet.map(v => v.value) : dashPixels(s, d)
   const center = s?.lineAlignment === 'center' || l.vectorMask?.paths?.every((p) => p.open)
   return {
     ...frameOf(l),
+    alignPixels: l.vectorMask && l.vectorFill ? !!l.usingAlignedRendering : undefined,
     ...paintInfo(l.vectorFill, d),
     strokeEnabled: !!s?.strokeEnabled,
     fillEnabled: s?.fillEnabled !== false,
@@ -465,7 +500,10 @@ export function shapeInfo(d, l) {
     cap: s?.lineCapType,
     join: s?.lineJoinType,
     dashes,
-    dashPreview: dashes?.length ? dashAppearance(dashes, s.lineCapType, center) : undefined,
+    dashUnit: dashes?.length ? (relative ? 'width' : 'pixels') : undefined,
+    dashPreview: dashes?.length
+      ? dashAppearance(dashes, s.lineCapType, center, relative ? unitPixels(s.lineWidth, d) : 1)
+      : undefined,
     dashOffset: unitPixels(s?.lineDashOffset, d),
     strokeMode: s?.blendMode,
     invert: !!l.vectorMask?.invert,

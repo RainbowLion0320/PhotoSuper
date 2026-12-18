@@ -101,7 +101,7 @@ export function selectionFromPlane(doc, values, scale = 1, antialias = true) {
 }
 export function pathSelection(doc, v, aa) {
   check(v?.paths?.length, '没有可载入的路径')
-  return selectionFromPlane(doc, pathPlane(v, { x: 0, y: 0, w: doc.width, h: doc.height }), 1, aa)
+  return selectionFromPlane(doc, pathPlane(v, { x: 0, y: 0, w: doc.width, h: doc.height }, doc), 1, aa)
 }
 export function componentSelection(doc, c, x, y, channel, background = 0) {
   check(c || background, '没有可载入的图层像素')

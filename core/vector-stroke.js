@@ -1,11 +1,12 @@
 import { vectorCoverage, flattenContour } from './vector-raster.js'
 import { tracePath } from './planes.js'
 import { strokeBoundaries } from './vector-outlines.js'
-import { traceDashCurve } from './vector-measure.js'
+import { traceDashCurve, sidedMeasure } from './vector-measure.js'
 import { insetDash } from './vector-inset.js'
 import { insetMark } from './vector-dash.js'
+import { cornerDashes } from './dash-corners.js'
 import { compoundRing, independentContours } from './vector-rings.js'
-import { roundOffset } from './vector-offset.js'
+import { polygonInset, roundOffset, foldingInset } from './vector-offset.js'
 import { strokeDashes } from './stroke-pattern.js'
 
 // Build a winding outline from parallel strips and the wedges between
@@ -20,8 +21,13 @@ function ink(out, radius, st, center, dashed) {
   const inside = !center && st.lineAlignment === 'inside'
   let floats = 0
   const append = (coords) => {
-    if (coords && (floats += coords.length) <= 1048576) out.push({ coords })
-    else floats = Infinity
+    // The sided stroke hands its outer edges to the renderer as single
+    // precision positions. Quantize before applying pixel alignment.
+    if (coords && (floats += coords.length) <= 1048576) {
+      if (!center && !inside && !dashed)
+        for (let i = 0; i < coords.length; i++) coords[i] = Math.fround(coords[i])
+      out.push({ coords })
+    } else floats = Infinity
   }
   const add = (...coords) => append(coords)
   const disk = (x, y, r = radius, dx = 1, dy = 0) => {
@@ -144,6 +150,46 @@ function pattern(dashes, offset) {
     },
   }
 }
+// A centered box carries the dash phase through three successive
+// right angles. Photoshop assigns a boundary to the outgoing edge.
+// The incoming run ends on a single-precision distance grid, and the
+// returning edge starts on the other side of that grid cell. Tiny PSD
+// fixed-point errors can otherwise switch an entire miter on or off.
+// Only settle ambiguous joins here. Caps and the actual lengths keep
+// their original precision, so nothing moves farther down the path.
+function boxJoins(path, sizes, offset) {
+  if (path.open || path.knots?.length !== 4) return
+  const points = []
+  for (const {
+    points: [a, b, x, y, c, d],
+  } of path.knots) {
+    if (a !== x || c !== x || b !== y || d !== y) return
+    points.push([Math.fround(x), Math.fround(y)])
+  }
+  const [a, b, c, d] = points
+  const i = a[0] === b[0] ? 1 : 0,
+    j = 1 - i
+  if (a[j] !== b[j] || b[i] !== c[i] || c[j] !== d[j] || d[i] !== a[i]) return
+  const w = Math.abs(b[i] - a[i]),
+    h = Math.abs(c[j] - b[j])
+  if (!(w > 0 && h > 0)) return
+  const step = (x) => 2 ** (Math.floor(Math.log2(x)) - 23)
+  const u = step(w),
+    v = step(h)
+  const down = Math.floor(w / u) * u
+  const across = Math.ceil(down / v) * v + h
+  const back = (Math.ceil(across / u) + Math.ceil(w / u)) * u
+  const joins = []
+  for (const [k, length, rounded] of [
+    [2, w + h, down + h],
+    [3, 2 * w + h, back],
+  ]) {
+    if (length === rounded || Math.abs(length - rounded) > 1 / 1024) continue
+    const on = pattern(sizes, offset + rounded)?.draw
+    if (on !== pattern(sizes, offset + length)?.draw) joins[k] = on
+  }
+  return joins
+}
 export function strokePlane(paths, box, radius, st, dashes, offset, center, maskPlane) {
   const sizes = strokeDashes(dashes, st.lineCapType, center)
   if (!sizes) return null
@@ -152,7 +198,10 @@ export function strokePlane(paths, box, radius, st, dashes, offset, center, mask
   if (!dash && maskPlane && paths.length === 1 && !['subtract', 'intersect'].includes(paths[0].operation)) {
     const inside = st.lineAlignment === 'inside'
     const outer = center || !inside ? roundOffset(paths[0], radius, center) : paths[0]
-    const inner = center || inside ? roundOffset(paths[0], -radius, center) : paths[0]
+    const inner =
+      center || inside
+        ? roundOffset(paths[0], -radius, center) || (!center && polygonInset(paths[0], radius))
+        : paths[0]
     if (outer && inner) {
       const ring = vectorCoverage([outer, { ...inner, operation: 'subtract' }], box)
       if (!ring) return null
@@ -172,21 +221,25 @@ export function strokePlane(paths, box, radius, st, dashes, offset, center, mask
   const shapes = strokeBoundaries(paths, center)
   if (!shapes) return null
   const out = []
-  let marks =
+  const sided =
     maskPlane &&
     dash &&
     !center &&
     st.lineAlignment === 'inside' &&
     (st.lineCapType || 'butt') === 'butt' &&
-    paths.length === shapes.length &&
-    independentContours(paths, radius)
-      ? []
-      : null
+    paths.length === shapes.length
+  const independent = sided && independentContours(paths, radius)
+  const folds = sided && !independent && paths.length === 1 && foldingInset(paths[0], radius)
+  let marks = independent || folds ? [] : null
+  const angled = sided && !marks && cornerDashes(shapes, st, radius, sizes, offset)
   const { segment, corner, end, append, overflow } = ink(out, radius, st, center, !!dash)
   let work = 0,
     markKnots = 0
   for (const path of shapes) {
     if (center) dash = pattern(sizes, offset)
+    const joins = center && dash && (st.lineCapType || 'butt') === 'butt' && boxJoins(path, sizes, offset)
+    let index = 0,
+      tangent
     let x,
       y,
       prev,
@@ -196,13 +249,26 @@ export function strokePlane(paths, box, radius, st, dashes, offset, center, mask
       arriving
     let bad = false
     const run = path.points && !center && dash && st.lineAlignment === 'inside' ? [] : null
+    // Intersecting contours are stitched together from chord fragments.
+    // A cut is not the endpoint of the original cubic. Reusing t=0 or
+    // t=1 there would shift all the remaining marks by a whole arc.
+    const measure = !center && dash && path.points && !path.points.some((p) => p.cut)
     let from, to
     function flush() {
       if (!run?.length) return
       if (marks) {
-        const mark = insetMark(run, radius)
-        if (mark && (markKnots += mark.knots.length) <= 131072) marks.push(mark)
-        else marks = null
+        const pieces = insetMark(run, radius, folds)
+        if (!pieces) marks = null
+        else {
+          for (const mark of pieces) {
+            if ((markKnots += mark.knots.length) > 131072) {
+              marks = null
+              break
+            }
+            if (mark.folded || marks.at(-1)?.folded) mark.operation = 'combine'
+            marks.push(mark)
+          }
+        }
       }
       insetDash(run, radius, st.lineCapType, end, append)
       run.length = 0
@@ -223,6 +289,13 @@ export function strokePlane(paths, box, radius, st, dashes, offset, center, mask
         if (size < EPS) return
         const dx = (u - x) / size,
           dy = (v - y) / size
+        const override = joins ? joins[index++] : undefined
+        if (joins) {
+          if (override && tangent) corner(tangent, { x, y, dx, dy, a: dy * radius, b: -dx * radius }, true)
+          tangent = { dx, dy, a: dy * radius, b: -dx * radius }
+        }
+        const metric = measure && sidedMeasure(from, to)
+        if (metric) measured = metric.size
         const units = measured > EPS ? measured / size : 1
         let t = 0
         while (t < size - EPS) {
@@ -234,24 +307,30 @@ export function strokePlane(paths, box, radius, st, dashes, offset, center, mask
           // Slivers of a sided dash at the end of a straight segment
           // consume distance, but should not paint a whole miter or cap.
           const sliver = !center && !from?.curve && !to?.curve && n < 1 / 256 && size > n
-          if (!dash || (dash.draw && !sliver)) {
-            if (n > EPS || st.lineCapType === 'round' || st.lineCapType === 'square') {
-              const s = segment(x + t * dx, y + t * dy, x + (t + n) * dx, y + (t + n) * dy, dx, dy)
+          const draw = !dash || (dash.draw && !sliver)
+          if (draw || angled) {
+            const l = metric ? metric.fraction(t / size) * size : t
+            const r = metric ? metric.fraction((t + n) / size) * size : t + n
+            if (angled && n > EPS) angled.add(from, to, x, y, dx, dy, size, l, r, draw)
+            if (draw && (n > EPS || st.lineCapType === 'round' || st.lineCapType === 'square')) {
+              const s = segment(x + l * dx, y + l * dy, x + r * dx, y + r * dy, dx, dy)
               if (overflow()) {
                 bad = true
                 return false
               }
               if (smooth) s.smooth = true
-              if (arriving && !prev && t === 0) corner(arriving, s, true)
+              if (arriving && !prev && t === 0 && override == null) corner(arriving, s, true)
               if (run) {
                 if (prev) corner(prev, s, true)
-                run.push({ s, from, to, left: t / size, right: (t + n) / size })
-              } else if (prev) corner(prev, s, !prev.smooth)
-              else if (!began) first = s
+                run.push({ s, from, to, left: l / size, right: r / size })
+              } else if (prev) {
+                if (t > 0 || override == null) corner(prev, s, !prev.smooth)
+              } else if (!began) first = s
               else end(s, true)
               prev = s
             }
-          } else if (n > EPS && prev) {
+          }
+          if (!draw && n > EPS && prev) {
             if (run) flush()
             else end(prev, false)
             prev = null
@@ -306,6 +385,10 @@ export function strokePlane(paths, box, radius, st, dashes, offset, center, mask
     if (overflow()) return null
   }
   if (!out.length) return new Float32Array(box.w * box.h)
+  if (angled) {
+    const plane = angled.coverage(paths, box)
+    if (plane) return plane
+  }
   if (marks?.length) {
     const plane = vectorCoverage(marks, box)
     marks[0].operation = 'combine'

@@ -4,6 +4,8 @@ import { unzipSync } from 'fflate'
 import { file, linked, documents, preset } from './migration-batch-fixture.js'
 import { migrationSample, deliveryFixture } from './protection-migration.js'
 import { localCMYK } from './local-cmyk.js'
+import { absentText, recoveryCases, whitePreview } from './preview-recovery.js'
+import { previewState } from '../core/preview-source.js'
 import { iccFile, profileOf } from '../core/color-profile.js'
 import { photoshopRisks } from '../core/adjustment-risk.js'
 import { adjustmentSource } from '../core/adjustment-source.js'
@@ -46,6 +48,71 @@ async function run(files, options = {}, hooks = {}) {
   }
   return { report, entries, bytes }
 }
+
+test('preview repair only writes requested copies, audits their redraw and records every restored type layer', async () => {
+  const rows = Array.from(recoveryCases())
+  const normal = whitePreview('tint')
+  const inputs = rows.map((row) => file(row.bytes, row.file)).concat(file(normal, 'control.psd'))
+  const { entries, report } = await run(inputs, { rebuildPreviews: 'flagged', restoreText: true, previews: true })
+  assert.equal(report.summary.rebuiltPreviews, rows.length)
+  assert.equal(report.summary.restoredText, 4)
+  assert.equal(report.summary.thumbnails, inputs.length)
+  assert.equal(report.summary.failed, 0)
+  for (const [i, row] of report.files.entries()) {
+    const opened = openDocument(entries[row.output])
+    if (i === rows.length) {
+      assert.equal(row.previewRepair, undefined)
+      assert.deepEqual(entries[row.output].slice(scanPSD(entries[row.output]).composite),
+        normal.slice(scanPSD(normal).composite))
+      continue
+    }
+    const { bytes, state } = rows[i]
+    assert.deepEqual(new Uint8Array(await inputs[i].arrayBuffer()), bytes)
+    assert.equal(row.previewIssue, state)
+    assert.equal(row.previewRepair.state, state)
+    assert.equal(row.previewRepair.readback.max, 0)
+    assert.ok(row.previewRepair.change.affected)
+    assert.equal(row.previewRepair.restoredText, state === 'text' ? 1 : 0)
+    assert.equal(previewState(opened), undefined)
+    assert.equal(row.status, 'review')
+  }
+})
+
+test('batch reports clipped lettering and applies position changes only in fit mode', async () => {
+  const inputs = [file(absentText(true, 0), 'title.psb'), file(absentText(), 'body.psd')]
+  for (const restoreText of [true, 'fit']) {
+    const { entries, report } = await run(inputs, { rebuildPreviews: 'flagged', restoreText })
+    const [title, body] = report.files
+    const fit = restoreText === 'fit'
+    assert.deepEqual(title.previewRepair.placement, { clipped: fit ? 0 : 1, moved: fit ? 1 : 0 })
+    assert.deepEqual(body.previewRepair.placement, { clipped: 0, moved: 0 })
+    assert.equal(openDocument(entries[title.output]).layers[1].text.transform[5] > 0, fit)
+    assert.equal(openDocument(entries[body.output]).layers[1].text.transform[5], 80)
+    assert.match(title.warnings.join(''), fit ? /适配画布/ : /超出画布/)
+  }
+})
+
+test('batch recovery keeps suspect previews by default and requires explicit permission for missing type', async () => {
+  const type = absentText(true)
+  const white = whitePreview('matte')
+  const inputs = [file(type, 'title.psb'), file(white, 'white.psd')]
+  const unchanged = await run(inputs)
+  for (const [i, bytes] of [type, white].entries()) {
+    const row = unchanged.report.files[i]
+    assert.equal(row.previewIssue, ['text', 'matte'][i])
+    assert.deepEqual(unchanged.entries[row.output], bytes)
+  }
+  const safe = await run(inputs, { rebuildPreviews: 'flagged' })
+  assert.equal(safe.report.summary.rebuiltPreviews, 1)
+  assert.equal(safe.report.summary.restoredText, 0)
+  assert.deepEqual(safe.entries[safe.report.files[0].output], type)
+  assert.match(safe.report.files[0].warnings.join(''), /补绘缺失文字/)
+  const explicit = await run([file(whitePreview('tint'), 'control.psd')], { rebuildPreviews: 'all' })
+  assert.equal(explicit.report.files[0].previewRepair.state, 'requested')
+  assert.equal(explicit.report.files[0].previewRepair.readback.max, 0)
+  await assert.rejects(run(inputs, { restoreText: true }), /重建预览的范围/)
+  await assert.rejects(run(inputs, { rebuildPreviews: true }), /全部重建/)
+})
 
 test('resolve explicit asset directories case insensitively without treating any stored path as a file', () => {
   const { doc, assets } = linked()

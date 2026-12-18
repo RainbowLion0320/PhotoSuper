@@ -82,13 +82,15 @@ export async function migrationCopy(files, settings, hooks) {
   const run = (write) => {
     cancelled(signal)
     if (backgroundOK) {
-      const { assets, preset, previews, protectAdjustments, workingProfile } = settings
+      const { assets, preset, previews, rebuildPreviews, restoreText, protectAdjustments, workingProfile } = settings
       return migrationWorker(
         {
           projects: files.map(pack),
           assets: assets.map(pack),
           preset,
           previews,
+          rebuildPreviews,
+          restoreText,
           protectAdjustments,
           // Send only the selected space, not the rest of a CSF or a
           // reference document. Rebuild its ICC handles inside the worker.

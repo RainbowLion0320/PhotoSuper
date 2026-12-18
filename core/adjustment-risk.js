@@ -4,7 +4,7 @@
 import { adjustmentNames } from './adjustment-edit.js'
 import { mapInkPlan } from './map-ink.js'
 import { legacySampling } from './pattern-origin.js'
-import { previewState } from './preview-source.js'
+import { previewNotice, previewState } from './preview-source.js'
 
 const gray = new Set([
   'vibrance',
@@ -61,13 +61,37 @@ export function adjustmentRisk(doc, layer) {
   }
 }
 
+// The limit is per list, not a total. A color stop and an opacity
+// stop can share a position without counting against the other list.
+export const photoshopStopLimit = 100
+export function gradientRisk(layer) {
+  const over = (g) => g?.colorStops?.length > photoshopStopLimit || g?.opacityStops?.length > photoshopStopLimit
+  const effects = layer.effects
+  let kind, consequence
+  if (effects && ['outerGlow', 'innerGlow', 'gradientOverlay', 'stroke'].some((key) =>
+    [effects[key]].flat().some((effect) => over(effect?.gradient)))) {
+    kind = 'gradient effect'
+    consequence = 'Photoshop 27.4 可能无法读取含此样式的图层'
+  } else if (over(layer.vectorFill)) {
+    kind = 'gradient fill'
+    consequence = 'Photoshop 27.4 可能将渐变填充或形状转为像素层'
+  } else if (layer.adjustment?.type === 'gradient map' && over(layer.adjustment)) {
+    kind = 'gradient map'
+    consequence = 'Photoshop 27.4 可能截断渐变映射的标记'
+  }
+  if (kind) return {
+    kind,
+    code: 'gradientStopLimit',
+    message: consequence + '。请将色标和透明度标记各减至 100 个以内，或另存分层兼容副本。',
+  }
+}
 export function photoshopRisks(doc) {
   const risks = []
   function visit(list, parentVisible) {
     for (const layer of list) {
       const visible = parentVisible && !layer.hidden
-      const risk = adjustmentRisk(doc, layer)
-      if (risk) risks.push({ id: layer.id, name: layer.name, kind: layer.adjustment.type, visible, ...risk })
+      const risk = adjustmentRisk(doc, layer) || gradientRisk(layer)
+      if (risk) risks.push({ id: layer.id, name: layer.name, kind: layer.adjustment?.type, visible, ...risk })
       if (layer.children) visit(layer.children, visible)
     }
   }
@@ -87,12 +111,14 @@ export function riskSummary(risks) {
     lines.push('缺少颜色查找配置，Photoshop 可能清空原表。')
   if (risks.some((r) => r.code === 'emptyAdjustment'))
     lines.push('Photoshop 27.4 重存时会把不支持的调整层变为空像素层。')
+  if (risks.some((r) => r.code === 'gradientStopLimit'))
+    lines.push('渐变色标或透明度标记超过 100 个，Photoshop 27.4 可能丢失标记或无法读取图层。')
   return (
     names +
     (risks.length > 3 ? '等 ' + risks.length + ' 层' : '') +
     '。' +
     lines.join('') +
-    '请保留分层源稿。可另存分层兼容副本保护调整层，或合并为外观副本。'
+    '请保留分层源稿。可另存分层兼容副本保护相关图层，或合并为外观副本。'
   )
 }
 export function compatibilityFor(doc) {
@@ -102,11 +128,10 @@ export function compatibilityFor(doc) {
     return layers?.some((l) => legacySampling(doc, l) || hasPreview(l.children))
   }
   const preview = doc.patterns?.length && hasPreview(doc.layers)
-  const solid = previewState(doc) === 'solid'
-  if (!photoshop.length && !inks?.components && !preview && !solid) return doc.compatibility
+  const notice = previewNotice[previewState(doc)]
+  if (!photoshop.length && !inks?.components && !preview && !notice) return doc.compatibility
   const warnings = [...doc.compatibility.warnings]
-  if (solid)
-    warnings.unshift('文件预览是纯色，图层里有不同的画面。可用「文件 → 按图层重建预览」对比后恢复。')
+  if (notice) warnings.unshift(notice + '可用「文件 → 按图层重建预览」对比后恢复。')
   if (preview)
     warnings.unshift('图案预览采用与原稿吻合的旧版取样。交给新版 Photoshop 前，请用「旧版图案缩放」对照并另存副本。')
   if (inks?.components)

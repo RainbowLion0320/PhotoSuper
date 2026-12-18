@@ -125,6 +125,7 @@ export function vectorDifference(d, l, r) {
     return
   const path = pathDifference(d, l.vectorMask, r.vectorMask) || lineDifference(l, r)
   if (path) return 'mask.' + path
+  if (!!l.usingAlignedRendering !== !!r.usingAlignedRendering) return 'mask.alignment'
   for (const k of ['invert', 'notLink', 'disable'])
     if (!!l.vectorMask?.[k] !== !!r.vectorMask?.[k]) return 'mask.' + k
   if (

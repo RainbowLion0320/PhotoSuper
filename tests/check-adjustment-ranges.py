@@ -76,7 +76,7 @@ def load(path, item):
 
 
 report = []
-assert len(items) == 154 and len(set(i["file"] for i in items)) == 154
+assert len(items) == 163 and len(set(i["file"] for i in items)) == 163
 for item in items:
     file = item["file"]
     x = load(root / "input" / file, item)

@@ -6,7 +6,7 @@ const commands = {
   foreColor: ['Pipette', '拾色器 前景色 颜色分量 单黑 CMYK Lab HDR foreground color picker'],
   backColor: ['Pipette', '拾色器 背景色 颜色分量 CMYK Lab HDR background color picker'],
   swap: ['ArrowLeftRight', 'swap colors 交换颜色'],
-  protectedCopy: ['ShieldCheck', 'PSD PSB smart object protect adjustments 保护调整层 保留分层 兼容副本 智能对象 交付 Photoshop'],
+  protectedCopy: ['ShieldCheck', 'PSD PSB smart object protect adjustments gradients 保护调整层 渐变 色标 保留分层 兼容副本 智能对象 交付 Photoshop'],
   appearanceCopy: ['Copy', 'export merged appearance copy PSD PSB flatten 导出外观 合并图层 拼合副本 交付 Photoshop'],
   library: ['Grid2x2', 'project browser folder search browse 文稿浏览器 文件夹 搜索 迁移'],
   compatibility: ['ShieldCheck', 'psd compatibility check report migration audit inspect fonts links roundtrip 兼容性报告 迁移检查 缺失字体 链接 读回'],

@@ -26,10 +26,11 @@ function sweep(a, w, h, reverse, diagonal, slant, step = 1) {
   }
 }
 
-export function frameDistance(alpha, w, h, invert = false, fixed = false) {
+export function frameDistance(alpha, w, h, invert = false, fixed = false, softSpan = 0) {
   const d = new Float32Array(alpha.length)
   for (let i = 0; i < d.length; i++) {
-    const gap = invert ? alpha[i] : 1 - alpha[i]
+    let gap = invert ? alpha[i] : 1 - alpha[i]
+    if (softSpan) gap = Math.max(0, (gap - 0.5) * softSpan)
     d[i] = gap >= 1 ? Infinity : gap
   }
   // A fixed-point approximation for the spread transfer keeps repeated
@@ -59,9 +60,23 @@ export function frameCoverage(alpha, w, h, size, fixed = false) {
 // Centered frames split that field in two, retaining half-pixel widths.
 // This matters even at a straight edge. A 44 px stroke extends 6/255
 // into the next pixel, and rounding each corner differently is visible.
-function fixedDistance(alpha, w, h, span, shrink = false, center = false) {
+function fixedDistance(alpha, w, h, span, shrink = false, center = false, legacy = false) {
   const step = Math.max(1, Math.floor(65280 / span))
-  const increment = Math.fround(65280 / span) / 255
+  // Older raster strokes truncate the reciprocal before applying it
+  // to edge coverage. Quantizing the final distance instead misses a
+  // level on partially transparent pixels at spans such as 3 and 5.
+  // The CS-era inward vector edge is on the coarser 12-bit spread
+  // grid. Round its distance up when entering the 8.8 mask. This
+  // emulates the older coverage transition on the 17-by-5 path grid.
+  // The 2020-era outer raster edge agrees with a rounded reciprocal
+  // (17 fractional bits on the 8.8 increment). Current Photoshop
+  // rounds the distance scale, the per-byte increment and its product
+  // separately to float32. A double product can cross an integer tie.
+  const f = Math.fround
+  const increment = !legacy ? f(f(65280 / span) / 255)
+    : legacy === 'rounded' ? Math.round(33554432 / span) / 131072
+    : shrink ? Math.floor(4096 / span) / 16 : Math.floor(65536 / span) / 256
+  const offset = (n) => Math.floor(legacy ? n * increment : f(n * increment))
   const d = new Float32Array(alpha.length)
   for (let i = 0; i < d.length; i++) {
     const source = Math.round(alpha[i] * 255)
@@ -69,8 +84,14 @@ function fixedDistance(alpha, w, h, span, shrink = false, center = false) {
     // Both halves of a center stroke share one quantized edge.
     if (gap >= 255) d[i] = Infinity
     else if (!gap) d[i] = 0
-    else if (shrink && center) d[i] = step - Math.floor((255 - source) * increment)
-    else d[i] = Math.floor(gap * increment)
+    else if (shrink && center) d[i] = step - offset(255 - source)
+    // The 2020 masked-vector samples show one-sided ties. Approximate
+    // their ramp as a percentage of the remaining 8.8 coverage, then
+    // subtract from the first full step before truncating. Collapsing
+    // the factors changes the last bit at those integer boundaries.
+    else if (shrink && legacy === 'percent')
+      d[i] = Math.floor(65280 / span - ((255 - source) * 256 / 100) * (100 / span))
+    else d[i] = legacy && shrink ? Math.ceil(gap * increment) : offset(gap)
   }
   const diagonal = Math.floor((65280 * Math.SQRT2) / span),
     slant = Math.floor((65280 * Math.sqrt(5)) / span)
@@ -78,14 +99,26 @@ function fixedDistance(alpha, w, h, span, shrink = false, center = false) {
   sweep(d, w, h, true, diagonal, slant, step)
   return { d, step }
 }
-export function strokeCoverage(alpha, w, h, size, center = false) {
+export function strokeCoverage(alpha, w, h, size, center = false, bands, legacy = false) {
   if (!size) return alpha
   const shrink = size < 0
   const scale = center ? 2 : 1
   const extent = 65280 / scale
   const span = (Math.abs(size) + 1) * scale
-  const { d, step } = fixedDistance(alpha, w, h, span, shrink, center)
+  const { d, step } = fixedDistance(alpha, w, h, span, shrink, center, legacy)
   for (let i = 0; i < d.length; i++) {
+    if (bands) {
+      // A shape burst uses the high byte of the very same distance
+      // field as the frame. The two halves of a centered stroke meet
+      // half a step apart, including at a partially covered seed.
+      if (!center) {
+        const band = Math.min(255, Math.floor(d[i] / 256))
+        bands[i] = shrink ? band : 255 - band
+      } else if (shrink === (alpha[i] >= 0.5)) {
+        const offset = shrink ? step - d[i] : d[i]
+        bands[i] = 255 - Math.max(0, Math.min(255, Math.floor((extent + offset) / 256)))
+      }
+    }
     const amount = Math.max(0, Math.min(255, Math.ceil(((extent - d[i]) * 255) / step)))
     d[i] = (shrink ? 255 - amount : amount) / 255
   }
@@ -94,12 +127,13 @@ export function strokeCoverage(alpha, w, h, size, center = false) {
 
 // Both sides of a chiseled edge contribute to the normal at the rim.
 // Hard joins the two ramps continuously. Soft leaves one extra step.
-export function chiselHeight(a, w, h, radius, soft, outer) {
-  const outside = frameDistance(a, w, h),
-    inside = frameDistance(a, w, h, true)
+export function chiselHeight(a, w, h, radius, soft) {
   const half = radius + 1
+  const span = soft ? half * 2 : 0
+  const outside = frameDistance(a, w, h, false, false, span)
+  const inside = frameDistance(a, w, h, true, false, span)
   for (let i = 0; i < a.length; i++) {
-    const d = a[i] >= 0.5 ? inside[i] - (!soft && outer ? 1 : 0) : (!soft && !outer ? 1 : 0) - outside[i]
+    const d = soft ? inside[i] - outside[i] : a[i] >= 0.5 ? inside[i] : 1 - outside[i]
     a[i] = Math.max(0, Math.min(1, 0.5 + d / (2 * half)))
   }
 }

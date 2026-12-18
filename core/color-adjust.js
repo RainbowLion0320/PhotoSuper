@@ -3,8 +3,10 @@
 import { clamp01, integerLum, restoreLuminosity } from './blend.js'
 import { profileOf } from './color-profile.js'
 import { workingLevel16 } from './precision-word.js'
+import { sample, filterLight, integerRGBLight } from './working-light.js'
+import { throughCC2017 } from './render-version.js'
 import { filterFactors } from './photo-color.js'
-import { workingRGB, encodeRGB, sceneRGB } from './working-rgb.js'
+import { filterRGB, encodeRGB, sceneRGB } from './working-rgb.js'
 import { hueOf, toLinear, toSRGB } from './colors.js'
 
 // Per-white XYZ bases calibrated with isolated RGB and Lab filter ramps.
@@ -33,13 +35,14 @@ function dot(m, r, g, b) {
   return m[0] * r + m[1] * g + m[2] * b
 }
 const word = (v) => Math.round(v * 32768) / 32768
-function integerFilter(out, basis, matrix, curves, f, x, y, z) {
-  const X = word(word(Math.max(0, dot(basis[0], x, y, z))) * f[0])
-  const Y = word(word(Math.max(0, dot(basis[1], x, y, z))) * f[1])
-  const Z = word(word(Math.max(0, dot(basis[2], x, y, z))) * f[2])
+function integerFilter(out, basis, matrix, curves, light, f, x, y, z) {
+  const X = word(word(Math.max(0, Math.fround(dot(basis[0], x, y, z)))) * f[0])
+  const Y = word(word(Math.max(0, Math.fround(dot(basis[1], x, y, z)))) * f[1])
+  const Z = word(word(Math.max(0, Math.fround(dot(basis[2], x, y, z)))) * f[2])
   for (let i = 0; i < 3; i++) {
-    const linear = clamp01(dot(matrix[i], X, Y, Z))
-    out[i] = word(curves ? encodeRGB(curves[i], linear) : toSRGB(linear))
+    const linear = clamp01(Math.fround(dot(matrix[i], X, Y, Z)))
+    const encoded = light[i] ? sample(light[i].encode, linear) : curves ? encodeRGB(curves[i], linear) : toSRGB(linear)
+    out[i] = word(Math.fround(encoded))
   }
 }
 
@@ -65,7 +68,9 @@ export function photoFilter(a, depth, doc = {}) {
   }
   const max = depth === 16 ? 32768 : 255
   const profile = doc.profile ?? profileOf('srgb')
-  const space = workingRGB(profile)
+  const legacy = doc.profile && throughCC2017(doc.versionInfo?.readerName)
+  const space = filterRGB(profile, legacy)
+  const light = filterLight(doc)
   const basis = space?.basis ?? integerBasis
   const inverse = space?.inverse ?? integerInverse
   const curves = profile.id === 'srgb' ? undefined : space?.curves
@@ -73,9 +78,13 @@ export function photoFilter(a, depth, doc = {}) {
     depth === 16
       ? (v) => workingLevel16(clamp01(v))
       : (v) => Math.round((Math.round(255 * clamp01(v)) * 32768) / 255)
-  const decode = curves ? (v, i) => curves[i].input[level(v)] : (v) => toLinear(level(v) / 32768)
+  const decode = (v, i) => {
+    const n = level(v)
+    if (light[i]) return Math.fround(sample(light[i].decode, n / 32768))
+    return curves ? curves[i].input[n] : toLinear(n / 32768)
+  }
   return (out, r, g, b) => {
-    integerFilter(out, basis, inverse, curves, f, decode(r, 0), decode(g, 1), decode(b, 2))
+    integerFilter(out, basis, inverse, curves, light, f, decode(r, 0), decode(g, 1), decode(b, 2))
     if (a.preserveLuminosity) {
       const target =
         depth === 16
@@ -86,15 +95,35 @@ export function photoFilter(a, depth, doc = {}) {
   }
 }
 
-export function vibrance(a, depth) {
+export function vibrance(a, depth, doc) {
   const v = Math.max(-1, Math.min(1, (a.vibrance || 0) / 100))
   const s = Math.max(-1, Math.min(1, (a.saturation || 0) / 100))
   const linear = depth === 32
+  const light = !linear && integerRGBLight(doc)
+  const device = depth === 8
+    ? (x) => word(Math.round(255 * clamp01(x)) / 255)
+    : (x) => workingLevel16(clamp01(x)) / 32768
+  function decode(x, k) {
+    const { power, decode } = light[k]
+    if (power === 1) return x
+    return power ? device(x) ** power : sample(decode, device(x))
+  }
+  function encode(x, k) {
+    const { power, encode } = light[k]
+    if (power === 1) return clamp01(x)
+    return word(power ? clamp01(x) ** (1 / power) : sample(encode, x))
+  }
   return (out, r, g, b) => {
+    if ((!v && !s) || (r === g && g === b)) {
+      out[0] = r
+      out[1] = g
+      out[2] = b
+      return
+    }
     if (!linear) {
-      r = toLinear(r)
-      g = toLinear(g)
-      b = toLinear(b)
+      r = decode(r, 0)
+      g = decode(g, 1)
+      b = decode(b, 2)
     }
     const high = Math.max(r, g, b),
       low = Math.min(r, g, b)
@@ -129,8 +158,8 @@ export function vibrance(a, depth) {
       g += s * (g - grey)
       b += s * (b - grey)
     }
-    out[0] = linear ? r : toSRGB(clamp01(r))
-    out[1] = linear ? g : toSRGB(clamp01(g))
-    out[2] = linear ? b : toSRGB(clamp01(b))
+    out[0] = linear ? r : encode(r, 0)
+    out[1] = linear ? g : encode(g, 1)
+    out[2] = linear ? b : encode(b, 2)
   }
 }

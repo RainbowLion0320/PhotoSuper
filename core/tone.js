@@ -98,7 +98,7 @@ function compile(a, mode, depth, doc) {
       }
     }
     case 'vibrance':
-      return vibrance(a, depth)
+      return vibrance(a, depth, doc)
     case 'color balance':
       return balance(a, depth)
     case 'black & white':
@@ -262,12 +262,14 @@ export function makeColorTransform(a, doc = {}) {
     m.mode !== doc.mode ||
     m.depth !== doc.depth ||
     m.profile !== renderProfile(doc) ||
+    m.reader !== doc.versionInfo?.readerName ||
     m.issue !== doc.profileIssue
   ) {
     m = {
       mode: doc.mode,
       depth: doc.depth,
       profile: renderProfile(doc),
+      reader: doc.versionInfo?.readerName,
       issue: doc.profileIssue,
       fn: compile(a, doc.mode, doc.depth, doc),
     }

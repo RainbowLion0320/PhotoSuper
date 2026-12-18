@@ -50,7 +50,7 @@ function selection(workspace, inputs, extensions, material = false) {
 
 export async function runMigration(workspace, params, { sources, decode }) {
   if (!!params.output === !!params.dryRun) fail('INVALID_ARGUMENT', 'Choose a new ZIP output path or dryRun.')
-  const { inputs, assets, previews, protectAdjustments } = params
+  const { inputs, assets, previews, rebuildPreviews, restoreText, protectAdjustments } = params
   let workingProfile
   if (params.workingProfile) {
     const { profileData } = await profileArgs(workspace, {
@@ -74,7 +74,7 @@ export async function runMigration(workspace, params, { sources, decode }) {
       fail('INVALID_ARGUMENT', 'Expected a mapFonts JSON preset.')
     }
   }
-  const local = preset ? GlobalFonts.families.map((entry) => entry.family) : []
+  const local = preset || restoreText ? GlobalFonts.families.map((entry) => entry.family) : []
   const checkFonts = (usage) => fontLookup([...usage.keys()], local, new Map(), !!local.length)
   function digest() {
     const hash = createHash('sha256')
@@ -91,7 +91,7 @@ export async function runMigration(workspace, params, { sources, decode }) {
   const build = (files, write) =>
     migrateProjects(
       files,
-      { assets: materials, previews, preset, protectAdjustments, workingProfile },
+      { assets: materials, previews, preset, rebuildPreviews, restoreText, protectAdjustments, workingProfile },
       { write, decode, checkFonts, digest },
     )
   const produce = (write) => {

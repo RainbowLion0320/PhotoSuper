@@ -68,6 +68,12 @@ PHOTOSUPER_VERIFY_DIR=output/vector-check node scripts/vector-roundtrip.js /path
 uv run --no-project --with psd-tools==1.28.0 python scripts/verify-vector.py output/vector-check output/vector.jsonl
 ```
 
+## 虚线单位
+
+形状面板中选择「固定像素」时，虚线长度和间距不随线宽变化。选择「线宽倍数」时，输入 `3 2` 表示画三倍线宽、空两倍线宽。线宽从 4 像素改为 6 像素，实线段从 12 变为 18 像素，间隔从 8 变为 12 像素。偏移始终用像素表示。操作参数 `dashUnit` 分别为 `"pixels"` 和 `"width"`。
+
+保存前可在「文件 → 像素与结构对照 → 形状与填充重绘检查」查看按路径重新绘制的结果。
+
 ## 形状描边与图层描边
 
 形状描边与填充共用路径，独立占据轮廓。剪贴图层和颜色叠加只作用于形状内部。另加的图层描边沿最终几何外沿绘制。降低填充不透明度可以保留实线外框，降低整层不透明度则同时淡化外框。半透明形状描边会露出下面的图层。

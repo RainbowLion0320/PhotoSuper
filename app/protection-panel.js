@@ -63,9 +63,9 @@ export function protectionPanel({ tab, workingPsb, validate, download, done, for
     ${choose('格式', 'format', { psd: 'Photoshop 文档 · PSD', psb: '大型文档 · PSB' }, first)}
     ${doc.depth === 16 ? `<label><input type="checkbox" name="photoshop16" ${align ? 'checked' : ''}> 对齐 Photoshop 的 16 位色阶</label>` : ''}
     ${inkOption({ ...doc, layers: doc.layers.slice(plan.count) }, inks)}
-    <div class="guardTitle">${icon('ShieldCheck', 17)}保护 ${plan.photoshop.length} 个调整层</div>
+    <div class="guardTitle">${icon('ShieldCheck', 17)}保护 ${plan.photoshop.length} 个图层</div>
     ${inspectionList(doc, plan)}
-    <div class="note" data-advice>在 Photoshop 中可编辑外层。请用 PhotoSuper 双击智能对象缩略图修改内部图层。用 Photoshop 直接保存内部文件可能丢失调整。</div>
+    <div class="note" data-advice>在 Photoshop 中可编辑外层。请用 PhotoSuper 双击智能对象缩略图修改内部图层。用 Photoshop 直接保存内部文件可能丢失调整或渐变。</div>
     <div class="note" data-guard-size></div>
    </section>
  </div>`
@@ -89,7 +89,7 @@ export function protectionPanel({ tab, workingPsb, validate, download, done, for
     inputs.forEach((el) => (el.disabled = true))
     try {
       if (!(await download(name, product.bytes, 'image/vnd.adobe.photoshop'))) return false
-      done(name, null, '已保护 ' + plan.photoshop.length + ' 个调整层')
+      done(name, null, '已保护 ' + plan.photoshop.length + ' 个图层')
     } finally {
       inputs.forEach((el) => (el.disabled = false))
       working = q('[type=submit]').disabled = false

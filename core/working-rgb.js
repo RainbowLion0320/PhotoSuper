@@ -46,7 +46,7 @@ const d50 = [0.9642, 1, 0.8249]
 const connectionWhite = [63190 / 65536, 1, 54061 / 65536]
 // The integer conversion to white-relative XYZ and back uses the same
 // fixed reference for all three-channel profiles (measured on neutral ramps).
-const integerWhite = [0.96420414, 1, 0.82490699]
+const integerWhite = [0.96420426, 1, 0.82490698]
 const triplets = (m) => [m.slice(0, 3), m.slice(3, 6), m.slice(6)]
 const rowSums = (rows) => rows.map((row) => row[0] + row[1] + row[2])
 function adapt(from, to) {
@@ -98,7 +98,7 @@ function standardSpace(native) {
     return triplets(multiply3(adapt(rowSums(triplets(m)), d50), m))
   }
 }
-function coordinates(tags, hdr) {
+function coordinates(tags, hdr, whiteReference = integerWhite) {
   const rows = rgbMatrix(tags)
   if (!rows) return
   try {
@@ -107,7 +107,7 @@ function coordinates(tags, hdr) {
     const native = triplets(multiply3(undo, rows.flat()))
     const precise = standardSpace(native)
     if (!precise) return relativeRGB(hdr ? native : rows)
-    if (!hdr) return relativeRGB(precise, integerWhite)
+    if (!hdr) return relativeRGB(precise, whiteReference)
     // Photoshop linearizes a nonlinear HDR profile on import. Its new
     // media white is on the inclusive working grid instead of s15Fixed16.
     const white = rowSums(native)
@@ -149,6 +149,27 @@ export function workingRGB(profile) {
   if (!profile?.matrix || !profile.bytes) return
   if (!cache.has(profile.bytes)) cache.set(profile.bytes, matrixProfile(profile))
   return cache.get(profile.bytes)
+}
+
+// The filter's forward and reverse conversions use slightly different
+// white points. On a 15-bit working grid even a single rounded XYZ level
+// can change multiple shadow codes after inverse gamma. Older files use
+// the actual s15Fixed16 primary tags, including their row-sum rounding.
+const filterSpaces = [new WeakMap(), new WeakMap()]
+export function filterRGB(profile, legacy) {
+  const space = workingRGB(profile)
+  if (!space) return
+  const cache = filterSpaces[legacy ? 1 : 0]
+  if (cache.has(space)) return cache.get(space)
+  const tags = profileTags(profile.bytes)
+  const relative = legacy ? relativeRGB(rgbMatrix(tags)) : coordinates(tags, false, connectionWhite)
+  if (!relative) return space
+  const basis = relative.basis.map((row, i) =>
+    row.map((value) => (value * connectionWhite[i]) / integerWhite[i]),
+  )
+  const result = { basis, inverse: relative.inverse, curves: space.curves }
+  cache.set(space, result)
+  return result
 }
 
 export function encodeRGB({ input, output }, v) {

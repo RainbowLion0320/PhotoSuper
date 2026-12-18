@@ -112,6 +112,9 @@ export function fontCSS(font = 'ArialMT', size = 48, style = {}) {
   const key = safeFont(font), face = localFaces.get(key), family = face?.family || fontFamily(key)
   const weight = style.fauxBold ? Math.max(700, face?.weight || 0) : face?.weight || fontWeight(key)
   const italic = face?.italic ?? /italic|oblique/i.test(key)
+  // The generic sans family depends on browser language. Prefer the same
+  // Latin fallback as the headless renderer after both requested names.
+  // This never changes the PSD font descriptor or style runs.
   return (
     (italic || style.fauxItalic ? 'italic ' : '') +
     weight +
@@ -121,7 +124,7 @@ export function fontCSS(font = 'ArialMT', size = 48, style = {}) {
     family +
     '", "' +
     key +
-    '", sans-serif'
+    '", "Arial", sans-serif'
   )
 }
 export function textCapabilities(t) {
@@ -217,6 +220,16 @@ function styleOf(base, runs, offset) {
 }
 export const styleAt = (t, offset = 0) => styleOf(t.style, t.styleRuns, offset)
 export const paragraphAt = (t, offset = 0) => styleOf(t.paragraphStyle, t.paragraphStyleRuns, offset)
+// A missing TySh run size becomes 12 points on the first Photoshop
+// edit, even with a different DefaultRunData or normal style. Explicit
+// FontSize values are pixels and must not be scaled with resolution.
+export function importTypeSize(t, resolution) {
+  if (!t?.style || t.style.fontSize != null) return
+  if (t.styleRuns?.length && t.styleRuns.every(r => r.style?.fontSize != null)) return
+  const ppi = resolution >= 1 && resolution <= 32000 ? resolution : 72
+  t.style = { ...t.style, fontSize: Math.fround(ppi / 6) }
+  t.implicitSize = true
+}
 export function typeOptions(t, offset = 0) {
   const s = styleAt(t, offset),
     p = paragraphAt(t, offset)
@@ -369,6 +382,8 @@ export function textModel(source, o, units) {
   t.styleRuns = remapRuns(t.styleRuns, t.text?.length || text.length, map, style, spans)
   t.paragraphStyleRuns = remapParagraphs(t, text, map, paragraph, spans)
   t.style = { ...t.style, ...style }
+  if (style.font) delete t.implicitFont
+  if (style.fontSize != null) delete t.implicitSize
   t.paragraphStyle = { ...t.paragraphStyle, ...paragraph }
   t.text = text
   if (o.matrix !== undefined)

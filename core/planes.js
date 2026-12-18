@@ -1,8 +1,10 @@
 import { nativeData } from './precision.js'
 import { surface } from './surface.js'
-import { vectorCoverage } from './vector-raster.js'
+import { legacyVectorGrid, vectorCoverage } from './vector-raster.js'
+import { alignContour, pixelAlignment } from './vector-align.js'
 import { clamp01 } from './blend.js'
 import { convolveMask, featherKernel } from './mask-feather.js'
+import { throughCC2017 } from './render-version.js'
 
 export const boxFor = (x, y, w, h) => ({ x, y, w, h })
 export const inset = (b, i) => boxFor(b.x + i, b.y + i, b.w - i * 2, b.h - i * 2)
@@ -60,7 +62,7 @@ function blurKernel(sigma, passes) {
   const fraction = ((2 * k + 1) * (variance - (k * (k + 1)) / 3)) / (2 * ((k + 1) ** 2 - variance))
   return { k, fraction, scale: 1 / (2 * k + 1 + 2 * fraction) }
 }
-function boxPass(a, b, width, height, stride, { k, fraction, scale }, extend) {
+function boxPass(a, b, width, height, stride, { k, fraction, scale, divisor, bias }, extend) {
   const cross = stride === 1 ? width : 1
   for (let row = 0; row < height; row++) {
     const start = row * cross,
@@ -73,7 +75,8 @@ function boxPass(a, b, width, height, stride, { k, fraction, scale }, extend) {
       const low = offset - (k + 1) * stride,
         high = offset + (k + 1) * stride
       const head = high <= stop ? a[high] : right
-      b[offset] = (sum + fraction * ((low >= start ? a[low] : left) + head)) * scale
+      b[offset] = divisor ? Math.floor((sum + bias) / divisor)
+        : (sum + fraction * ((low >= start ? a[low] : left) + head)) * scale
       sum += head - (low + stride >= start ? a[low + stride] : left)
     }
   }
@@ -191,10 +194,10 @@ export function tracePath(ctx, path, measured = false, point = rasterPoint) {
 
 // Separate subpaths use Photoshop's path operations. Consecutive components
 // with no operation belong to the same path and share its winding rule.
-export function pathPlane(vector, box) {
+export function pathPlane(vector, box, doc = box.typeDoc) {
   const paths = vector?.paths || []
   if (!paths.length) return new Float32Array(box.w * box.h).fill(vector?.invert ? 0 : 1)
-  const native = vectorCoverage(paths, box, vector.invert)
+  const native = vectorCoverage(paths, box, vector.invert, legacyVectorGrid(doc), doc?.depth ?? box.depth)
   if (native) return native
   // Exceptionally complex outlines may exceed the scan converter's
   // bounded edge budget. Keep the platform rasterizer as a fallback.
@@ -210,8 +213,9 @@ export function pathPlane(vector, box) {
     const path = paths[i]
     g.clearRect(box.x, box.y, box.w, box.h)
     g.beginPath()
-    tracePath(g, path)
-    while (paths[i + 1] && paths[i + 1].operation == null) tracePath(g, paths[++i])
+    tracePath(g, alignContour(path, box.pathTransform))
+    while (paths[i + 1] && paths[i + 1].operation == null)
+      tracePath(g, alignContour(paths[++i], box.pathTransform))
     g.fill(path.fillRule === 'even-odd' ? 'evenodd' : 'nonzero')
     const coverage = g.getImageData(0, 0, box.w, box.h).data
     for (let j = 0; j < result.length; j++) {
@@ -236,18 +240,33 @@ export function pathPlane(vector, box) {
   return result
 }
 
-function feathered(read, box, radius) {
-  const {widths,taps,reach:margin}=featherKernel(radius)
+function feathered(read, box, radius, vector, reader, byte) {
+  const { widths, taps, reach: margin } = featherKernel(radius, vector ? reader : undefined)
   if (!margin) return read(box)
-  const grown = inset(box,-margin)
-  const a=read(grown), b=new Float32Array(a.length)
-  if(taps) convolveMask(a,b,grown.w,grown.h,taps)
-  else for(const k of widths) {
-    const kernel={k, fraction:0, scale:1/(2*k+1)}
-    boxPass(a,b,grown.w,grown.h,1,kernel,false)
-    boxPass(b,a,grown.h,grown.w,grown.w,kernel,false)
+  const grown = inset(box, -margin)
+  const a = read(grown), b = new Float32Array(a.length)
+  // Narrow kernels round every axis. Larger box kernels round once
+  // per full 2D pass. Work in bytes so a half-tap rounds upwards.
+  if (byte) for (let i = 0; i < a.length; i++) a[i] = Math.round(a[i] * 255)
+  if (taps) convolveMask(a, b, grown.w, grown.h, taps, byte)
+  else {
+    // Earlier integer filters add one less than half the box area
+    // before division. Horizontal sums fit exactly into a float even
+    // at 1000 px. Divide only once, after summing the vertical axis.
+    const legacy = throughCC2017(reader)
+    for (const k of widths) {
+      const kernel = { k, fraction: 0, scale: byte ? 1 : 1 / (2 * k + 1) }
+      boxPass(a, b, grown.w, grown.h, 1, kernel, false)
+      if (byte) {
+        kernel.divisor = (2 * k + 1) ** 2
+        kernel.bias = Math.floor(kernel.divisor / 2) - Number(legacy)
+      }
+      boxPass(b, a, grown.h, grown.w, grown.w, kernel, false)
+    }
   }
-  return cropPlane(a, grown.w, grown.h, margin, margin, box.w, box.h)
+  const result = cropPlane(a, grown.w, grown.h, margin, margin, box.w, box.h)
+  if (byte) for (let i = 0; i < result.length; i++) result[i] /= 255
+  return result
 }
 
 // In a combined layer/vector mask, channel -2 is a rendered fallback.
@@ -256,11 +275,20 @@ export function maskPlane(layer, box, part = 'both') {
   const m = layer.mask,
     v = layer.vectorMask
   let plane
+  const doc = box.typeDoc || layer.maskDomain || layer.fillDomain
+  const byte = (box.depth ?? doc?.depth) === 8
+  const vector = (b) => {
+    const pathTransform = box.pathTransform || pixelAlignment(layer, doc)
+    return pathPlane(v, pathTransform ? { ...b, pathTransform } : b, doc)
+  }
   function combine(read, feather, density = 1) {
     if (density === 0) return
-    const a = feathered(read, box, feather)
+    const a = feathered(read, box, feather, read === vector, doc?.versionInfo?.readerName, byte)
     const d = clamp01(density)
-    if (d !== 1) for (let i = 0; i < a.length; i++) a[i] = 1 - d * (1 - a[i])
+    if (d !== 1) for (let i = 0; i < a.length; i++) {
+      const value = 1 - d * (1 - a[i])
+      a[i] = byte ? Math.round(value * 255) / 255 : value
+    }
     if (!plane) plane = a
     else for (let i = 0; i < a.length; i++) plane[i] *= a[i]
   }
@@ -309,16 +337,16 @@ export function maskPlane(layer, box, part = 'both') {
     if (layer.realMask?.canvas || layer.realMask?.defaultColor != null) {
       if (part !== 'vector') bitmap(layer.realMask, m.userMaskFeather, m.userMaskDensity)
       if (part !== 'user' && hasVector)
-        combine((b) => pathPlane(v, b), m.vectorMaskFeather, m.vectorMaskDensity)
+        combine(vector, m.vectorMaskFeather, m.vectorMaskDensity)
     } else if (part !== 'user' && !v?.disable) {
       if (hasVector && (!m.canvas || m.vectorMaskFeather || layer.forceVector))
-        combine((b) => pathPlane(v, b), m.vectorMaskFeather, m.vectorMaskDensity)
+        combine(vector, m.vectorMaskFeather, m.vectorMaskDensity)
       else bitmap(m, 0, m.vectorMaskDensity)
     }
   } else {
     if (part !== 'vector') bitmap(m, m?.userMaskFeather, m?.userMaskDensity)
     if (part !== 'user' && hasVector && !baked)
-      combine((b) => pathPlane(v, b), m?.vectorMaskFeather, m?.vectorMaskDensity)
+      combine(vector, m?.vectorMaskFeather, m?.vectorMaskDensity)
   }
   return plane
 }

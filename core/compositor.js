@@ -21,14 +21,21 @@ import {
   dissolvedFill,
   processBlend,
   usesBlendFill,
+  fill8,
 } from './blend.js'
 import { boxFor, intersection, readPixels, readChannel, maskPlane } from './planes.js'
 import { hasStyles, styleLayers } from './styles.js'
 import { passBlend } from './pass-blend.js'
-import { textColors, textMix } from './type-blend.js'
+import { floatOver } from './float-blend.js'
+import { compositeWords } from './word-blend.js'
+import { textColors, textMix, restoreTextPrimaries } from './type-blend.js'
 import { legacySampling } from './pattern-origin.js'
-import { shapeParts, mergeShapeParts } from './shape-paint.js'
+import { float2026, throughCC2017, throughCS5 } from './render-version.js'
+import { shapeParts, mergeShapeParts, restoreOuterCoverage } from './shape-paint.js'
 import { fillPixels } from './fills.js'
+import { applyGradientPhase } from './gradient-dither.js'
+import { redrawOpacityPhase } from './gradient-opacity.js'
+import { pageGrainPixels } from './gradient-page.js'
 import { makeColorTransform, processTransform } from './tone.js'
 import {
   separatedMode,
@@ -37,6 +44,7 @@ import {
   showInks,
   processOutput,
   captureInks,
+  storedInks,
 } from './process-pixels.js'
 
 const passValue = (v) => v
@@ -104,14 +112,29 @@ function solid(b, color, alpha = 1) {
   }
   return a
 }
-function interpolate(back, src, weight, mask) {
+function interpolate(back, src, weight, mask, text, byte = false) {
   for (let i = 0, j = 0; i < back.length; i += 4, j++) {
     const t = weight * (mask ? mask[j] : 1)
     if (!t) continue
+    if (byte && !back.black) {
+      // A pass-through folder interpolates two complete states. Quantize
+      // their contributions separately before normalizing the color.
+      const m = Math.round(t * 255)
+      const v = Math.round(m * src[i + 3])
+      const a = Math.round((255 - m) * back[i + 3]) + v
+      const mix = a ? Math.round((255 * v) / a) : 0
+      for (let k = i; k < i + 3; k++)
+        back[k] = Math.round(back[k] * (255 - mix) + src[k] * mix) / 255
+      back[i + 3] = a / 255
+      continue
+    }
     const u = (1 - t) * back[i + 3],
       v = t * src[i + 3],
       a = u + v
-    if (a > 0) {
+    if (text && v && u) {
+      for (let k = 0; k < 3; k++)
+        back[i + k] = textMix(text, k, back[i + k], src[i + k], v / a)
+    } else if (a > 0) {
       back[i] = (back[i] * u + src[i] * v) / a
       back[i + 1] = (back[i + 1] * u + src[i + 1] * v) / a
       back[i + 2] = (back[i + 2] * u + src[i + 2] * v) / a
@@ -121,33 +144,103 @@ function interpolate(back, src, weight, mask) {
   }
 }
 
-// Round both coverage and the unassociated color at an 8-bit layer
-// boundary. With ordinary blend modes the overlap is painted onto the
-// backdrop first. The special Fill modes instead build the contribution
-// of the source first. The two orders differ at partially covered edges.
-function compositeByte(back, src, i, amount, blend, sourceFirst, tmp) {
-  const s = Math.round(amount * 255)
-  if (!s) return
-  const d = Math.round(back[i + 3] * 255)
-  const alpha = s + Math.round((d * (255 - s)) / 255)
+// Blend straight RGBA with byte-precision intermediates. Photoshop
+// rounds the uncovered and overlapping contributions independently.
+// Ordinary modes paint the backdrop before adding the exposed source.
+function ordinary(back, src, i, d, s, blend, tmp) {
+  const a = s + Math.round((d * (255 - s)) / 255)
   if (!blend || !d) {
-    const t = Math.round((255 * s) / alpha)
+    const t = Math.round((255 * s) / a)
     for (let k = i; k < i + 3; k++) back[k] = Math.round(back[k] * (255 - t) + src[k] * t) / 255
+    if (back.black) {
+      const j = i / 4
+      back.black[j] = Math.round(back.black[j] * (255 - t) + src.black[j] * t) / 255
+    }
   } else {
     blend(tmp, back[i], back[i + 1], back[i + 2], src[i], src[i + 1], src[i + 2], 1)
-    const t = Math.round((255 * (sourceFirst ? s : alpha - d)) / alpha)
+    const t = Math.round((255 * (a - d)) / a)
     for (let k = 0; k < 3; k++) {
-      const a = back[i + k],
-        b = src[i + k],
-        c = Math.round(tmp[k] * 255) / 255
-      const overlap = sourceFirst
-        ? Math.round(b * (255 - d) + c * d) / 255
-        : Math.round(a * (255 - s) + c * s) / 255
-      back[i + k] =
-        Math.round((sourceFirst ? a : overlap) * (255 - t) + (sourceFirst ? overlap : b) * t) / 255
+      const c = Math.round(tmp[k] * 255) / 255
+      const overlap = Math.round(back[i + k] * (255 - s) + c * s) / 255
+      back[i + k] = Math.round(overlap * (255 - t) + src[i + k] * t) / 255
     }
   }
-  back[i + 3] = alpha / 255
+  back[i + 3] = a / 255
+}
+
+// The eight Fill-sensitive modes first mix the modified backdrop
+// with the uncovered source. Then fade that complete state by q.
+function scaled(back, src, i, d, f, q, mode) {
+  const painted = d + Math.round(((255 - d) * f) / 255)
+  const exposed = Math.round(((painted - d) * 255) / painted)
+  const v = Math.round((q * painted) / 255)
+  const a = Math.round(((255 - q) * d) / 255) + v
+  const mix = a ? Math.round((255 * v) / a) : 0
+  for (let k = i; k < i + 3; k++) {
+    const b = Math.round(back[k] * 255)
+    const s = Math.round(src[k] * 255)
+    const blend = fill8(mode, b, s, f)
+    const c = Math.round((blend * (255 - exposed) + s * exposed) / 255)
+    back[k] = Math.round((b * (255 - mix) + c * mix) / 255) / 255
+  }
+  back[i + 3] = a / 255
+}
+
+function fadeByte(back, i, weight, r, g, b, alpha) {
+  const added = Math.round(weight * back[i + 3])
+  const total = Math.round((255 - weight) * alpha) + added
+  const t = total ? Math.round((255 * added) / total) : 0
+  back[i] = Math.round(r * (255 - t) + back[i] * t) / 255
+  back[i + 1] = Math.round(g * (255 - t) + back[i + 1] * t) / 255
+  back[i + 2] = Math.round(b * (255 - t) + back[i + 2] * t) / 255
+  back[i + 3] = total / 255
+}
+
+// Knockout draws on the saved backdrop first. Shape and opacity then
+// replace that share of the *current* stack, including any earlier cut.
+function knockoutByte(back, base, src, i, q, fill, mode, blend, special, tmp) {
+  if (!q) return
+  const r = back[i], g = back[i + 1], b = back[i + 2], alpha = back[i + 3]
+  const f = Math.round(255 * fill), d = Math.round(255 * base[i + 3])
+  for (let k = i; k < i + 4; k++) back[k] = base[k]
+  if (f) {
+    if (special) scaled(back, src, i, d, f, 255, mode)
+    else ordinary(back, src, i, d, f, blend, tmp)
+  }
+  if (q < 255) fadeByte(back, i, q, r, g, b, alpha)
+}
+
+// "This Layer" attenuates coverage for ordinary modes and Fill for
+// special modes. "Underlying Layer" acts on the finished composition.
+// A transparent backdrop cannot reject the incoming paint.
+function compositeByte(back, src, i, mask, opacity, fill, mode, blend, special, shapes, gate, tmp, base) {
+  const d = Math.round(back[i + 3] * 255)
+  const source = gate?.source, underlying = gate?.underlying
+  const strength = Math.round(255 * opacity)
+  const fade = underlying
+    ? strength - Math.round(d * (strength / 255 - underlying(back, i, opacity)))
+    : 255
+  if (!fade) return
+  const r = back[i], g = back[i + 1], b = back[i + 2]
+  const alpha = underlying ? 1 : opacity
+  const intrinsic = src[i + 3]
+  if (special || base) {
+    // With Transparency Shapes Layer off only the layer's own alpha
+    // moves into Fill, even at 100% Fill. Masks stay with opacity.
+    const f = fill * (shapes ? 1 : intrinsic)
+    const cut = Math.round(255 * (source ? source(src, i, f) : f))
+    const q = Math.round(255 * alpha * mask * (shapes ? intrinsic : 1))
+    if (!q) return
+    if (base) knockoutByte(back, base, src, i, q, cut / 255, mode, blend, special, tmp)
+    else if (cut) scaled(back, src, i, d, cut, q, mode)
+    else return
+  } else {
+    let s = Math.round(intrinsic * mask * Math.round(255 * alpha * fill))
+    if (source) s = Math.round(255 * source(src, i, s / 255))
+    if (!s) return
+    ordinary(back, src, i, d, s, blend, tmp)
+  }
+  if (fade !== 255) fadeByte(back, i, fade, r, g, b, d / 255)
 }
 
 // Porter-Duff source-over for non-premultiplied colors. A knockout replaces
@@ -157,7 +250,7 @@ export function compositeOver(back, src, l, b, mask = null, base = null) {
     opacity = l.opacity ?? 1
   const mode = l.blendMode,
     blend = (b.ink ? processBlend : makeBlend)(mode, fill, l.transparencyShapesLayer !== false, b.depth)
-  const shapeTest = blendIf(l.blendingRanges, b.linear, b.ink),
+  const shapeTest = blendIf(l.blendingRanges, b.linear, b.ink, b.depth),
     dissolve = mode === 'dissolve'
   const restricted = l.channelBlendingRestrictions
   const red = !restricted?.includes(0),
@@ -165,15 +258,32 @@ export function compositeOver(back, src, l, b, mask = null, base = null) {
     blue = !restricted?.includes(2),
     black = b.ink && !restricted?.includes(3)
   const tmp = [0, 0, 0]
-  // Style passes are intermediate buffers, not complete layer records.
-  const byteLayer = b.depth === 8 && !b.ink && l.id != null
+  // A translucent style pass uses the same byte overlap as a pixel
+  // layer. Special Fill modes still need the unscaled style strength.
+  const byteLayer = b.depth === 8 && !b.ink &&
+    (l.id != null || (l.isStylePaint && !usesBlendFill(mode)))
   const compareByte = byteLayer && (mode === 'lighter color' || mode === 'darker color')
   const type = l.text && b.typeDoc && !base && !dissolve && textColors(b.typeDoc, l)
-  const useBytes = byteLayer && !type && !dissolve && !base && !restricted?.length && !shapeTest && fill === 1
-  const sourceFirst = usesBlendFill(mode) && l.transparencyShapesLayer !== false
+  const special = usesBlendFill(mode)
+  // Normal compositing rounds every process channel at the layer
+  // boundary, including Lab axes and the edges of overlapping shapes.
+  const inkNormal = b.depth === 8 && b.ink && mode === 'normal' &&
+    (l.type === 'pixel' || l.type === 'vector') && !shapeTest && !l.isStylePaint
+  const useBytes = (byteLayer || inkNormal) && !type && !dissolve && !base && !restricted?.length
+  const knockout = byteLayer && base && !l.isStylePaint && !dissolve && !restricted?.length
+  const shapes = l.transparencyShapesLayer !== false
+  if (b.depth === 16 && !b.ink?.lab && !base && !shapeTest && !restricted?.length &&
+      l.type === 'pixel' && !l.isStylePaint &&
+      !(mode === 'normal' && !mask && opacity === 1 && fill === 1 && l === b.typeDoc?.layers[0]) &&
+      compositeWords(back, src, l, mask, blend, tmp)) return
+  if (b.depth === 32 && float2026(b.typeDoc) &&
+      !b.ink && !b.gray && !base && !shapeTest && !restricted?.length &&
+      (l.type === 'pixel' || l.type === 'vector') && shapes &&
+      mode === 'normal' && fill === 1 && Number.isInteger(opacity * 255))
+    return floatOver(back, src, l, b.typeDoc, mask)
   for (let i = 0, j = 0; i < src.length; i += 4, j++) {
     const intrinsic = src[i + 3]
-    if (intrinsic <= 0) continue
+    if (intrinsic <= 0 && !l.frameMask?.[j] && !(knockout && !shapes)) continue
     const coverage = mask ? intrinsic * mask[j] : intrinsic
     let shape = coverage * opacity
     let amount = fill
@@ -182,31 +292,63 @@ export function compositeOver(back, src, l, b, mask = null, base = null) {
         y = b.y + Math.floor(j / b.w)
       // On a shape, vector antialiasing is applied after the stochastic
       // visibility decision. Pixel-layer transparency is sampled as grain.
-      shape =
-        l.vectorFill && l.vectorMask?.paths?.length
+      shape = l.isStylePaint
+        ? dissolvedFill(x, y, Math.round(255 * coverage * opacity) / 255)
+        : l.vectorFill && l.vectorMask?.paths?.length
           ? dissolved(x, y, opacity, 1, b.depth) * coverage
           : dissolved(x, y, opacity, coverage, b.depth)
-      amount = dissolvedFill(x, y, fill)
+      amount = l.isStylePaint ? 1 : dissolvedFill(x, y, fill)
+    }
+    // The surviving part of a dissolved shape still has byte coverage.
+    if (dissolve && l.vectorFill && l.vectorMask?.paths?.length &&
+        byteLayer && !base && !shapeTest && !restricted?.length && !l.isStylePaint) {
+      const s = Math.round(255 * shape * amount)
+      if (s) ordinary(back, src, i, Math.round(255 * back[i+3]), s, null, tmp)
+      continue
+    }
+    // An opaque legacy Multiply frame mixes the solid stroke toward
+    // white before the byte multiply. Keep normal source-over alpha
+    // when the paint or its backdrop is translucent.
+    const tintFrame = l.tintFrame && shape === 1 && back[i + 3] === 1
+    if (knockout || (useBytes && !tintFrame && (shapeTest || fill !== 1 || shape < 1 || (blend && back[i + 3] < 1)))) {
+      compositeByte(back, src, i, mask ? mask[j] : 1, opacity, fill, mode, blend, special, shapes, shapeTest, tmp, base)
+      continue
     }
     if (shapeTest) shape *= shapeTest(src, back, i)
     if (compareByte || (type && byteLayer)) shape = Math.round(255 * shape) / 255
-    if (!shape) continue
+    if (!shape && !l.frameMask?.[j]) continue
+    if (tintFrame) amount = 1
     const a = shape * amount
+    // The frame path knocks out lower effects even at a transparent
+    // gradient stop. Paint opacity controls only the new color.
+    if (base && l.frameMask) shape = l.frameMask[j] * opacity
+    // A frame and a translucent vector fill share the same antialiased
+    // contour. Knock out the fraction of the contour that the frame
+    // occupies, while painting only its absolute pixel coverage.
+    if (base && l.frameShape?.[j]) shape = clamp01(shape / l.frameShape[j])
     if (!base && !a) continue
-    if (useBytes && (a < 1 || (blend && back[i + 3] < 1))) {
-      compositeByte(back, src, i, a, blend, sourceFirst, tmp)
-      continue
-    }
     const origin = base || back,
       da = origin[i + 3],
       prev = back[i + 3]
-    const x = src[i],
-      y = src[i + 1],
-      z = src[i + 2]
+    const x = tintFrame ? 1 - (1 - src[i]) * fill : src[i],
+      y = tintFrame ? 1 - (1 - src[i + 1]) * fill : src[i + 1],
+      z = tintFrame ? 1 - (1 - src[i + 2]) * fill : src[i + 2]
     const r = origin[i],
       g = origin[i + 1],
       k = origin[i + 2]
     const before = base ? prev * (1 - shape) : da * (1 - a)
+    if (base && !da && l.isStylePaint && !b.ink && b.depth === 8 &&
+        !l.frameMask && fill === 1 && mode === 'normal') {
+      // On transparent paper the frame and the remaining paint are
+      // two independent coverage bytes, even along a shared outline.
+      const edge = Math.round(a * 255)
+      const total = edge + Math.round(before * 255)
+      const mix = total ? Math.round(edge * 255 / total) : 0
+      for (let k = i; k < i + 3; k++)
+        back[k] = Math.round(back[k] * (255 - mix) + src[k] * mix) / 255
+      back[i + 3] = total / 255
+      continue
+    }
     const under = base ? da * (shape - a) : 0
     const alpha = a + before + under
     let pr = x,
@@ -220,9 +362,16 @@ export function compositeOver(back, src, l, b, mask = null, base = null) {
       pb += da * (tmp[2] - z)
     }
     if (type && alpha > 0 && da && a < 1) {
-      const t = a / alpha
+      // On opaque paper the Fill slider changes glyph paint before its
+      // antialiased edge is blended. On transparent paper normalize by
+      // the actual rounded output alpha, as for ordinary byte layers.
+      const tint = byteLayer && fill !== 1 && da === 1
+      const total = byteLayer ? Math.round(alpha * 255) / 255 : alpha
+      const t = tint ? shape : total ? a / total : 0
       const color = (k, v) => {
-        const mixed = textMix(type, k, back[i + k], v, t)
+        const bg = back[i + k]
+        const paint = tint ? textMix(type, k, bg, v, fill) : v
+        const mixed = textMix(type, k, bg, paint, t)
         return byteLayer ? Math.round(255 * mixed) / 255 : mixed
       }
       if (red) back[i] = color(0, pr)
@@ -241,6 +390,9 @@ export function compositeOver(back, src, l, b, mask = null, base = null) {
       }
     }
     back[i + 3] = alpha
+    if (l.isStylePaint && b.depth === 8 && !b.ink) {
+      for (let k = i; k < i + 4; k++) back[k] = Math.round(back[k] * 255) / 255
+    }
   }
 }
 
@@ -257,13 +409,15 @@ function adjustment(back, l, b, mask, doc) {
     ),
     tmp = [0, 0, 0],
     adjusted = [0, 0, 0]
-  const gate = blendIf(l.blendingRanges, b.linear, b.ink)
+  const gate = blendIf(l.blendingRanges, b.linear, b.ink, b.depth)
   const restrictions = l.channelBlendingRestrictions
   // An adjustment produces a device sample at the document's depth.
   // Keep the same value when a later layer blends over that adjustment
   // directly or over its smart-object preview on the same pixel grid.
   const max = doc.depth === 8 ? 255 : 65535
-  const bound = b.ink
+  // LUT export also runs through this function. Its continuous sample
+  // coordinates do not cross a raster layer boundary.
+  const bound = b.ink || (doc.depth === 8 && !b.grade)
     ? (v) => Math.round(Math.fround(clamp01(v)) * max) / max
     : doc.depth === 32 ? passValue : clamp01
   const dither =
@@ -289,6 +443,8 @@ function adjustment(back, l, b, mask, doc) {
       ? mapDither(b.x + (j % b.w), b.y + Math.floor(j / b.w), doc)
       : 0
     transform(adjusted, r, g, k, processBlack, jitter)
+    if (!b.grade && doc.depth === 8 && l.adjustment.type === 'exposure')
+      for (let c = 0; c < 3; c++) adjusted[c] = bound(adjusted[c])
     if (dither && l.adjustment.type === 'color lookup') {
       const delta =
         (noise(b.x + (j % b.w), b.y + Math.floor(j / b.w), l.id) - 0.5) /
@@ -334,18 +490,36 @@ function isolateSource(l, b, state) {
         }
     return src
   }
+  if (l.pageGrain) {
+    const ramp = pageGrainPixels(state.doc, l, b)
+    if (ramp) return ramp
+  }
   if (l.vectorFill && (!l.canvas || l.forceVector)) {
-    if (liveOutline(l)) return mergeShapeParts(outlineParts(l, b, state))
+    if (liveOutline(l)) {
+      const phased = redrawOpacityPhase(state.doc, l, b)
+      if (phased) return phased
+      const src = mergeShapeParts(outlineParts(l, b, state))
+      return l.gradientPhase?.redraw ? applyGradientPhase(src, state.doc, l, b) : src
+    }
     if (l.vectorStroke?.fillEnabled === false) return blank(b)
     const fill = fillPixels(l.vectorFill, l, b, state.doc)
-    return state.doc.depth === 32
+    const src = state.doc.depth === 32
       ? transferCurve(fill, decodeLinear)
       : fill?.black
         ? fill
         : separate(fill, b)
+    return l.gradientPhase?.redraw ? applyGradientPhase(src, state.doc, l, b) : src
   }
-  if (l.canvas)
-    return separate(pixels(l.canvas, l.left || 0, l.top || 0, b, state.doc.depth === 32), b, l.canvas, l)
+  if (l.canvas) {
+    const src = separate(pixels(l.canvas, l.left || 0, l.top || 0, b, state.doc.depth === 32), b, l.canvas, l)
+    // With Transparency Shapes Layer off a cut can reach a whole
+    // tile outside the layer raster. Its mask still limits that area.
+    if (!src) return l.knockout && l.transparencyShapesLayer === false ? blank(b) : null
+    if (l.text && state.doc.mode === 'RGB' && state.doc.depth === 8)
+      restoreTextPrimaries(l.text, straightData(l.canvas) || capturedData(l.canvas), src)
+    if (liveOutline(l) && !l.gradientPhase) restoreOuterCoverage(src, state.doc, l, b)
+    return l.gradientPhase ? applyGradientPhase(src, state.doc, l, b) : src
+  }
   return null
 }
 
@@ -424,8 +598,7 @@ function splitOutline(l, b, state, source) {
     !l.forceVector &&
     l.vectorStroke.fillEnabled !== false &&
     l.vectorFill.type === 'color' &&
-    l.vectorStroke.content?.type === 'color' &&
-    (l.vectorStroke.blendMode ?? 'normal') === 'normal'
+    l.vectorStroke.content?.type === 'color'
   ) {
     // For two constant colors, the native cache also tells us the exact
     // subpixel coverage along the inner edge and every dash.
@@ -463,18 +636,36 @@ function paintStyled(back, src, l, b, state, mask, base, clips, groupOpacity = 1
   if (l.opacity < 1 && l.blendMode !== 'dissolve') {
     const work = duplicate(back)
     paintStyled(work, src, { ...l, opacity: 1 }, b, state, mask, base, clips, l.opacity)
-    interpolate(back, work, l.opacity)
+    interpolate(back, work, l.opacity, null, null, b.depth === 8)
     return
   }
   const shape = effectShape(l, b, state, src, mask)
+  const independent = clips.length && l.blendClippendElements === false
+  // For independent clips, paint the interior on the original backdrop
+  // and the outside stroke on a separate copy. Only then interpolate
+  // along the common edge. Attenuating the frame by the layer's Fill
+  // would round both contributions against an already tinted background.
+  const splitFrame = independent && l.blendInteriorElements && l.fillOpacity < 1 &&
+    l.effects?.stroke?.some(e => e.enabled !== false && e.present !== false &&
+      !e.overprint && e.position === 'outside')
+  // The larger tile used by a shadow must retain the document's
+  // precision. A folder can itself contain translucent styled children.
+  const readShape = (q) => effectShape(l, { ...b, ...q }, state)
+  const splitShadow = b.depth === 8 && !b.ink && !l.blendInteriorElements &&
+    l.transparencyShapesLayer !== false && !independent && !base && !liveOutline(l) &&
+    l.blendMode !== 'dissolve'
   const fx = hasStyles(l.effects)
-    ? styleLayers(l, b, state.doc, (q) => effectShape(l, q, state), shape)
+    ? styleLayers(l, b, state.doc, readShape, shape, splitFrame, splitShadow)
     : { behind: [], inside: [], above: [], over: [] }
   const outline = splitOutline(l, b, state, src)
   const knockout = (v) => v.knockout
   const before = [fx.behind, fx.inside, fx.above, fx.over].some((rows) => rows.some(knockout))
     ? duplicate(back) : null
-  const draw = (into, items, opacity = 1) => {
+  // A centered frame on the same silhouette as the layer paint
+  // participates on both sides of that edge. Interpolating the shape
+  // first changes byte rounding, particularly at a one-pixel border.
+  const splitCenter = !l.blendInteriorElements && fx.over.length && fx.over.every(v => v.sharedEdge)
+  const draw = (into, items, opacity = 1, otherSide) => {
     for (const v of items) {
       // A non-overprinting frame replaces the content and other effects
       // under its coverage, even if its own paint is partly transparent.
@@ -483,20 +674,65 @@ function paintStyled(back, src, l, b, state, mask, base, clips, groupOpacity = 1
       // color before burn/dodge clipping. Overprint also mixes in the
       // layer opacity before the finished layer is faded as a whole.
       const fill = v.opacity * (v.overprint ? groupOpacity : 1)
+      // Style colors are byte paints before their own opacity is applied.
+      // A fractional swatch can otherwise tint every translucent edge.
+      if (b.depth === 8 && !b.ink)
+        for (let i = 0; i < v.src.length; i += 4)
+          for (let k = i; k < i + 3; k++) v.src[k] = Math.round(Math.fround(v.src[k] * 255)) / 255
+      // A style uses a single, opacity-scaled mask. Dissolve applies
+      // the Fill grain to this mask, not independent layer thresholds.
+      const fold = b.depth === 8 && !b.ink && !v.knockout
+      if (fold)
+        for (let i = 3; i < v.src.length; i += 4)
+          v.src[i] = Math.round(Math.round(Math.fround(v.src[i] * 255)) * fill) / 255
+      const amount = fold ? 1 : fill
       const options = v.blendMode === 'dissolve'
-        ? { blendMode: v.blendMode, opacity: fill * opacity }
-        : { blendMode: v.blendMode, fillOpacity: fill, opacity, transparencyShapesLayer: false }
+        ? { blendMode: v.blendMode, opacity: amount * opacity, isStylePaint: true }
+        : { blendMode: v.blendMode, fillOpacity: amount, opacity, transparencyShapesLayer: false, isStylePaint: true }
+      if (v.lighting) {
+        // Shade the frame paint and its backdrop before mixing a
+        // partially covered edge into the rest of the styled layer.
+        const work = duplicate(v.knockout ? before : into)
+        const reader = state.doc.versionInfo?.readerName
+        if (v.knockout && v.blendMode === 'multiply' && fill < 1 && b.depth === 8 && !b.ink &&
+            (throughCS5(reader) || (v.sharedEdge && throughCC2017(reader)))) options.tintFrame = true
+        compositeOver(work, separate(v.src, b), options, b)
+        draw(work, v.lighting)
+        if (v.frameShape) {
+          // Clip the lit paint to the original vector outline first.
+          // Its share of that outline replaces the fill, so a soft
+          // boundary must not attenuate the light a second time.
+          for (let j = 0; j < v.frameMask.length; j++) {
+            const coverage = v.frameShape[j]
+            if (coverage) v.frameMask[j] = clamp01(v.frameMask[j] / coverage)
+            v.frameShape[j] = 1 - coverage
+          }
+          interpolate(work, before, 1, v.frameShape, null, b.depth === 8)
+        }
+        interpolate(into, work, 1, v.frameMask, null, b.depth === 8)
+        if (otherSide) interpolate(otherSide, work, 1, v.frameMask, null, true)
+        continue
+      }
+      if (v.frameShape) options.frameShape = v.frameShape
+      if (v.frameMask) options.frameMask = v.frameMask
       compositeOver(into, separate(v.src, b), options, b, null, v.knockout ? before : null)
     }
   }
+  let interior
+  if (fx.underlay) {
+    // Both passes use the original mask. draw folds opacity into its
+    // own copy and must not scale the mask again on the second pass.
+    draw(back, fx.underlay.map((v) => ({ ...v, src: v.src.slice() })))
+    interior = duplicate(back)
+    draw(interior, fx.underlay)
+  }
   draw(back, fx.behind, l.opacity ?? 1)
-  if (!fx.inside.length && !fx.above.length && !outline) {
-    paintContent(back, src, l, b, state, mask, base, clips)
+  if (!interior && !fx.inside.length && !fx.above.length && !outline && !splitCenter) {
+    paintContent(back, src, l, b, state, mask, base, clips, splitFrame && before)
   } else {
     // All interior styles share the shape's coverage and layer opacity.
     // With "Blend Interior Effects as Group", the layer blend runs last.
-    const isolated = l.blendInteriorElements ? blank(b) : duplicate(back)
-    const independent = clips.length && l.blendClippendElements === false
+    const isolated = l.blendInteriorElements ? blank(b) : interior || duplicate(back)
     if (outline) src = outline.fill
     // Grouped clips change the source color before the base's blend.
     if (clips.length && !independent) applyClips(src, clips, b, state)
@@ -556,17 +792,21 @@ function paintStyled(back, src, l, b, state, mask, base, clips, groupOpacity = 1
       // transparency applies once before any independent clipping.
       if (retain) for (let i = 3, j = 0; i < isolated.length; i += 4, j++) isolated[i] *= retain[j]
       if (independent || fx.above.length) {
-        const work = duplicate(back)
+        const work = duplicate((splitFrame && before) || back)
         compositeOver(work, isolated, { ...l, opacity: 1 }, b, null, base)
         if (independent) for (const clip of clips) paint(work, clip, [], b, state)
         draw(work, fx.above)
         interpolate(back, work, l.opacity ?? 1, shape)
       } else compositeOver(back, isolated, l, b, shape)
     } else {
-      interpolate(back, isolated, l.opacity ?? 1, shape)
+      // An interior effect changes the glyph paint, not its coverage.
+      // Apply the text transfer curve once, at the edge of the final ink.
+      if (splitCenter) draw(back, fx.over, l.opacity ?? 1, isolated)
+      const text = l.text && b.typeDoc && !base && textColors(b.typeDoc, l)
+      interpolate(back, isolated, l.opacity ?? 1, shape, text, !text && b.depth === 8)
     }
   }
-  draw(back, fx.over, l.opacity ?? 1)
+  if (!splitCenter) draw(back, fx.over, l.opacity ?? 1)
 }
 
 function paint(back, l, clips, b, state) {
@@ -615,7 +855,7 @@ function paint(back, l, clips, b, state) {
   const outer = styled ? sourceMask(l, b, user && vector ? 'both' : user ? 'user' : 'vector') : null
   const pass = l.children && l.blendMode === 'pass through' && !l.artboard
   const restrictions = pass || l.effects ? l.channelBlendingRestrictions : null
-  const gate = pass && blendIf(l.blendingRanges, b.linear, b.ink)
+  const gate = pass && blendIf(l.blendingRanges, b.linear, b.ink, b.depth)
   if (!outer && !restrictions?.length && !gate) return paintLayer(back, l, clips, b, state)
   const work = duplicate(back)
   const part = user && vector ? 'none' : user ? 'vector' : 'user'
@@ -634,8 +874,21 @@ function paint(back, l, clips, b, state) {
     if (b.ink) back.black.set(work.black)
   }
 }
+function attenuateByte(src, mask) {
+  if (!mask) return
+  for (let i = 3, j = 0; i < src.length; i += 4, j++)
+    src[i] = Math.round(255 * mask[j] * src[i]) / 255
+}
+
 function paintLayer(back, l, clips, b, state) {
-  const mask = sourceMask(l, b, l.effectMaskPart)
+  // In byte documents first apply the pixel mask to intrinsic alpha,
+  // then the vector mask, then layer strength. A Fill-sensitive blend
+  // with Transparency Shapes Layer off keeps intrinsic alpha in Fill.
+  const byteMask = b.depth === 8 && !b.ink && l.type === 'pixel' && (l.mask || l.vectorMask) &&
+    !l.effectMaskPart && !l.knockout && !clips.length && !hasStyles(l.effects)
+  const fold = byteMask && (l.transparencyShapesLayer !== false || !usesBlendFill(l.blendMode))
+  const split = fold && l.mask && l.vectorMask?.paths?.length && !l.vectorMask.disable
+  let mask = sourceMask(l, b, split ? 'vector' : l.effectMaskPart)
   if (l.adjustment) {
     adjustment(back, l, b, mask, state.doc)
     if (clips.length) applyClips(back, clips, b, state)
@@ -660,7 +913,7 @@ function paintLayer(back, l, clips, b, state) {
       const t = l.opacity ?? 1
       const src = t !== 1 || mask ? duplicate(back) : back
       stack(src, l.children, b, { ...state, shallow: duplicate(back) })
-      if (src !== back) interpolate(back, src, t, mask)
+      if (src !== back) interpolate(back, src, t, mask, null, b.depth === 8 && !b.grade)
     }
     return
   }
@@ -668,10 +921,72 @@ function paintLayer(back, l, clips, b, state) {
   const styles = hasStyles(l.effects)
   if (!src && !styles) return
   if (!src) src = blank(b)
+  if (fold) {
+    if (split) attenuateByte(src, sourceMask(l, b, 'user'))
+    attenuateByte(src, mask)
+    mask = null
+  } else if (byteMask && mask) {
+    for (let j = 0; j < mask.length; j++) mask[j] = Math.round(255 * mask[j]) / 255
+  }
   const base = l.knockout ? (l.knockoutDepth === 2 ? state.deep : state.shallow) : null
   if (styles || (liveOutline(l) && (clips.length || (l.fillOpacity ?? 1) < 1)))
     return paintStyled(back, src, l, b, state, mask, base, clips)
+  // A live stroke and its enabled fill form one paint group. On a
+  // partial edge Photoshop resolves both paints on the backdrop before
+  // fading the group. A stroke alone uses the ordinary source opacity.
+  const paints = l.opacity < 1 && liveOutline(l) && l.vectorStroke.fillEnabled !== false
+  if ((l.children || paints) && b.depth === 8 && !b.ink && !base && !clips.length &&
+      !l.artboard && l.transparencyShapesLayer !== false && l.blendMode !== 'dissolve' &&
+      !l.channelBlendingRestrictions?.length && !blendIf(l.blendingRanges, false, false, 8) &&
+      (mask || l.opacity < 1 || l.fillOpacity < 1)) {
+    // With full Fill a group fades the finished composite, including
+    // any rounding where children overlap a translucent background.
+    // Reduced Fill or a Fill-sensitive mode uses the folder's coverage
+    // to fade the blend instead. Masks precede the Opacity slider.
+    const work = duplicate(back)
+    if (l.fillOpacity < 1 || usesBlendFill(l.blendMode)) {
+      const coverage = new Float32Array(src.length / 4)
+      for (let i = 3, j = 0; i < src.length; i += 4, j++) {
+        coverage[j] = mask ? Math.round(255 * src[i] * mask[j]) / 255 : src[i]
+        src[i] = 1
+      }
+      mask = coverage
+    }
+    paintContent(work, src, { ...l, opacity: 1 }, b, state, null, base, clips)
+    interpolate(back, work, l.opacity ?? 1, mask, null, true)
+    return
+  }
   paintContent(back, src, l, b, state, mask, base, clips)
+}
+
+// For a solid inner/outer border, the stroke and fill can both end in
+// the same pixel. Resolve each paint on opaque paper first. The relative
+// edge coverage then mixes the paints inside the outline's silhouette.
+// Check the painted sample, too. An old raster may have other geometry.
+function mixOutlinedPaints(back, src, l, b, doc) {
+  const samples = new Uint8Array(src.length)
+  const { fill, stroke, coverage } = shapeParts(doc, l, b, samples)
+  if (!coverage) return
+  for (let i = 0, j = 0; i < samples.length; i += 4, j++) {
+    const alpha = samples[i], weight = samples[i + 1]
+    if (!alpha || !weight || back[i + 3] !== 1 ||
+        Math.round(255 * src[i + 3]) !== Math.round(255 * fill[i + 3])) continue
+    const ratio = Math.round(255 * coverage[j])
+    const a = samples[i + 2], c = samples[i + 3]
+    if (a === 255 && c === 255) continue
+    let matches = true
+    for (let k = i; k < i + 3; k++) {
+      const cached = Math.round(fill[k] * (255 - ratio) + stroke[k] * ratio)
+      if (cached !== Math.round(src[k] * 255)) matches = false
+    }
+    if (!matches) continue
+    for (let k = i; k < i + 3; k++) {
+      const interior = Math.round(back[k] * (255 - a) + fill[k] * a)
+      const border = Math.round(back[k] * (255 - c) + stroke[k] * c)
+      src[k] = Math.round((interior * (255 - weight) + border * weight) / 255) / 255
+    }
+    src[i + 3] = alpha / 255
+  }
 }
 
 // With an opaque backdrop Photoshop blends a translucent stroke with the
@@ -681,11 +996,17 @@ function paintLayer(back, l, clips, b, state) {
 function resolveOutlineColor(back, src, l, b, doc) {
   const s = l.vectorStroke
   if (doc.depth !== 8 || doc.mode !== 'RGB' || b.ink || !liveOutline(l) ||
-    (s.opacity ?? 1) >= 1 || s.fillEnabled === false || l.vectorFill.type !== 'color' ||
-    s.content?.type !== 'color' || (s.blendMode ?? 'normal') !== 'normal' ||
+    s.fillEnabled === false ||
     (l.blendMode ?? 'normal') !== 'normal' || (l.opacity ?? 1) !== 1 ||
     (l.fillOpacity ?? 1) !== 1 || l.transparencyShapesLayer === false ||
     l.channelBlendingRestrictions?.length || blendIf(l.blendingRanges, false, false)) return
+  const translucent = (p) => p?.type === 'solid' && p.opacityStops?.some(t => t.opacity < 1)
+  if ((s.opacity ?? 1) >= 1 && !translucent(l.vectorFill) && !translucent(s.content)) return
+  if (['inside', 'outside'].includes(s.lineAlignment) && !s.lineDashSet?.length &&
+      !l.vectorMask.paths.some(p => p.open) && !l.gradientPhase &&
+      [l.vectorFill, s.content].every(p => p?.type === 'color' || (p?.type === 'solid' && !p.dither)))
+    return mixOutlinedPaints(back, src, l, b, doc)
+  if (l.vectorFill.type !== 'color' || s.content?.type !== 'color') return
   const amount = Math.round(255 * s.opacity)
   const { fill, stroke, coverage } = shapeParts(doc, { ...l, vectorStroke: { ...s, opacity: 1 } }, b)
   if (!coverage) return
@@ -713,13 +1034,13 @@ function resolveOutlineColor(back, src, l, b, doc) {
   }
 }
 
-function paintContent(back, src, l, b, state, mask, base, clips) {
+function paintContent(back, src, l, b, state, mask, base, clips, interior) {
   if (!mask && !base && !clips.length && l.vectorStroke?.strokeEnabled)
     resolveOutlineColor(back, src, l, b, state.doc)
   const independent = clips.length && l.blendClippendElements === false
   if (clips.length && !independent) applyClips(src, clips, b, state)
   if (independent) {
-    const isolated = duplicate(back)
+    const isolated = duplicate(interior || back)
     // Keep the backdrop's real alpha. A partly filled base and each
     // independent clip build opacity within the base's silhouette.
     const alpha = effectShape(l, b, state, src, mask)
@@ -777,7 +1098,7 @@ function simple(l, single = false) {
     !l.clipping &&
     (l.hidden ||
       (!l.mask &&
-        !l.patternSampling &&
+        !l.patternSampling && !l.gradientPhase && !l.pageGrain &&
         !l.vectorMask &&
         !l.adjustment &&
         !l.effects &&
@@ -923,6 +1244,10 @@ export function renderPrecise(doc, process = false) {
   const layers = quantizedLayers(base ? doc.layers.slice(doc.baseCount) : doc.layers)
   const keep = preservedStack(doc, layers)
   if (!process && !layers.length && nativeData(base)) return nativeData(base)
+  if (process && !layers.length && base) {
+    const stored = storedInks(doc, base)
+    if (stored) return stored
+  }
   const result = process ? processOutput(doc) : normalizedOutput(width, height, depth)
   for (let y = 0; y < height; y += 512)
     for (let x = 0; x < width; x += 512) {

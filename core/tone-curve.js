@@ -13,17 +13,59 @@ const quantizer = (depth) =>
         const max = depth === 16 ? 32768 : 255
         return Math.round(clamp01(v) * max + 1e-7) / max
       }
-function smoothPower(g) {
-  const p = 1 / g
-  if (g === 1) return identity
-  if (g < 1) return (x) => x ** p
-  // A finite tangent near zero prevents the sudden jump out of black that
-  // an unbounded derivative would create. Match value and slope at the join.
-  const slope = 2 ** g,
-    q = 2.2
-  const join = ((q - p) / ((q - 1) * slope)) ** (1 / (1 - p))
-  const correction = slope - join ** (p - 1)
-  return (x) => (x >= join ? x ** p : x * (slope - correction * (x / join) ** (q - 1)))
+// The toe below the first power-curve segment is cubic Hermite.
+// Its tangent at black is finite. The join and its height are rounded
+// independently on the input and output grids before matching the slope.
+function powerRamp(gamma, size, max) {
+  const p = 1 / gamma
+  const slope = 2 ** gamma
+  const join = gamma > 1 ? Math.round(2 * size * slope ** (1 / (p - 1))) : 0
+  const ramp = new Uint16Array(size + 1)
+  for (let i = join; i <= size; i++) ramp[i] = Math.round(max * (i / size) ** p)
+  if (join > 1) {
+    const rise = ramp[join]
+    const start = slope * max / size
+    const end = p * rise / join
+    const a = start * join
+    const b = 3 * rise - (2 * start + end) * join
+    const c = (start + end) * join - 2 * rise
+    for (let i = 1; i < join; i++) {
+      const t = i / join
+      ramp[i] = Math.round(a * t + b * t * t + c * t ** 3)
+    }
+  }
+  return ramp
+}
+
+// With unit gamma input and output are one affine transfer. A midtone
+// change inserts a separate table. In 16-bit mode each pair of knots
+// spans eight working levels, even for a narrow input window.
+function integerLevels(c, depth, gamma) {
+  const size = depth === 16 ? 4096 : 255
+  const max = depth === 16 ? 32768 : 255
+  const low = Math.round((c.shadowInput ?? 0) * size / 255)
+  const high = Math.round((c.highlightInput ?? 255) * size / 255)
+  const span = Math.max(1, high - low)
+  const start = Math.round((c.shadowOutput ?? 0) * max / 255)
+  const end = Math.round((c.highlightOutput ?? 255) * max / 255)
+  const ramp = gamma === 1 ? null : powerRamp(gamma, size, max)
+  const map = (i) => {
+    if (i <= low) return start
+    if (i >= high) return end
+    const u = i - low
+    const value = ramp
+      ? (end - start) * ramp[Math.round(u * size / span)] / max
+      : (end - start) * u / span
+    return Math.round(start + value)
+  }
+  if (depth !== 16) return v => map(Math.round(clamp01(v) * size)) / max
+  const knots = Uint16Array.from({ length: size + 1 }, (_, i) => map(i))
+  return (v) => {
+    const x = workingLevel16(clamp01(v))
+    const i = x >> 3
+    const t = x & 7
+    return (t ? (knots[i] * (8 - t) + knots[i + 1] * t + 4) >> 3 : knots[i]) / max
+  }
 }
 function levels(c, depth) {
   if (!c) return identity
@@ -38,9 +80,7 @@ function levels(c, depth) {
       const x = (v - low) / span
       return start + delta * Math.sign(x) * Math.abs(x) ** (1 / gamma)
     }
-  const q = quantizer(depth),
-    power = smoothPower(gamma)
-  return (v) => q(start + delta * q(power(q((q(v) - low) / span))))
+  return integerLevels(c, depth, gamma)
 }
 function curve(points, table, depth) {
   if (table?.length === 256) {

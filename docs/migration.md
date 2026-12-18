@@ -92,6 +92,18 @@ photosuper apply master.psd --ops '[]' --appearance -o delivery.psb
 3. 在 `Projects/` 下按目录查看 PSD / PSB 副本。输入扩展名为 PSDT、PDD 时按文档头确定输出版本。Photoshop PDF 和 TIFF 每页单独处理，支持校验并提取 PhotoSuper 附加的分层原稿。普通 PDF 需另选导入分辨率。文件同名、仅大小写不同或文件名为 Windows 保留名时会自动避让。
 4. 根据 `migration.json` 中的输入名、页号和输出名核对。清单含逐份 SHA-256，`ok` 表示本机重开通过，`review` 表示已生成但有待核对的项目，`failed` 对应未生成的文稿或页。大文件只做分区索引检查，必要时可更新预览，未执行整稿字体和外链修改。普通文稿的结构验证不等同于在 Adobe 中验证外观。
 
+### 修复合成预览
+
+默认「保留原预览」。缩略图正确、打开后却显示空白或大块纯色时，先选「仅修复异常预览」并运行预检。需要每份副本都从图层重算时选「全部按图层重绘」。没有可用图层的文档无法靠重绘恢复。重绘结果可能与第三方写入的预览不同，请对照原件。
+
+缺失文字图像时可勾选补绘，默认保留原位置。「移入画布」会移动受裁切的文字，放不下时会等比缩小。先核对本机字体，再决定是否需要调整位置。输出只写入新副本。
+
+```sh
+node cli/index.js migrate one.psd two.psb --rebuild-previews flagged --restore-text -o copies.zip
+```
+
+将 `flagged` 改为 `all` 可重算全部文档。将 `--restore-text` 换为 `--fit-missing-text` 可移入画布，两个选项互斥。自动化接口的 `rebuildPreviews` 支持 `"flagged"` 或 `"all"`。迁移和单稿 `rebuildComposite` 操作都支持 `restoreText: true` 或 `restoreText: "fit"`。
+
 ### 批量保护调整层
 
 预检会标出已知的 Photoshop 重存风险。点开文稿下的提示可看到图层名称、隐藏状态和原因。默认保留原始分层结构。勾选「保护易丢失的调整层」可为有风险的文稿生成[分层兼容副本](#分层兼容副本)，其他稿件仍按普通流程处理。

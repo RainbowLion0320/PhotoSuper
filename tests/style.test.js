@@ -4,6 +4,7 @@ import '../cli/engine.js'
 import {
   createDocument,
   saveDocument,
+  renderDocument,
   applyOperation as act,
   locate,
   snapshot,
@@ -26,6 +27,37 @@ const withFx = (id, values = {}) => ({ op: 'effect', id, kind: 'dropShadow', ...
 const load = (l) => readDescriptor(l.styleOrigin.body, 4)
 const child = (d, k, func) => replaceField(d.at(k), func(d.at(k).child))
 const card = (d) => act(d, { op: 'rect', x: 8, y: 8, width: 15, height: 18, color: '#ff7f22' })
+test('a legacy half-byte selects bevel coverage without changing the editable percent', async () => {
+  const d = createDocument(64, 48, '#ffffff')
+  const id = card(d)
+  const fx = { op: 'effect', id, kind: 'bevel', bevelStyle: 'outer bevel', technique: 'chisel soft' }
+  act(d, { ...fx, size: 7, opacity: 0.5, angle: 90, altitude: 30, strength: 1 })
+  const bytes = saveDocument(d)
+  const regular = openDocument(bytes)
+  const bevl = (doc) => legacyEntries(row(doc, id).styleOrigin.legacy).rows.get('bevl')
+  const level = (doc) => renderDocument({ ...doc, recompose: true })
+    .getContext('2d').getImageData(3, 16, 1, 1).data[0]
+  assert.equal(bevl(regular)[66], 128)
+  assert.equal(level(regular), 244)
+  const old = bevl(regular)
+  old[65] = old[66] = 127
+  const lower = openDocument(regular.original)
+  assert.equal(level(lower), 245)
+  assert.equal(row(lower, id).effects.bevel.shadowOpacity, 0.5)
+  assert.deepEqual(saveDocument(lower), regular.original)
+  const { payload, transfer } = await packDocument(lower)
+  const copy = unpackDocument(structuredClone(payload, { transfer }))
+  assert.equal(level(copy), 245)
+  act(copy, { ...fx, size: 8 })
+  const edited = again(copy)
+  assert.equal(bevl(edited)[66], 127)
+  act(edited, { ...fx, size: 7, opacity: 0.501 })
+  const rounded = again(edited)
+  assert.equal(bevl(rounded)[66], 128)
+  assert.equal(level(rounded), 244)
+  bevl(rounded)[66] = 64
+  assert.equal(level(openDocument(rounded.original)), 244)
+})
 test('bevel stores the strength ratio in lfx2 and valid fixed-point pixel depths in lrFX', () => {
   for (const [bevelStyle, size, strength, depth, blur] of [
     ['inner bevel', 24, 0.1, 2.4, 24],

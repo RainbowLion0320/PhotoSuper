@@ -1,9 +1,13 @@
 import { monotonePieces } from './path-paint-bounds.js'
+import { throughCS5 } from './render-version.js'
+import { alignContour } from './vector-align.js'
 
-// A pixel has 255 possible opaque subpixels. Work in document coordinates
-// to keep a shared edge identical across tiles, masks and cached layer colors.
+// The CS3–CS5 rasterizer snaps controls to a 1/32-pixel grid, then
+// samples 17 by 5 subpixels. CS6 and newer sample 17 by 15. Keep both
+// in document space so shared edges agree across tiles.
 const horizontal = 17
-const vertical = 15
+export const legacyVectorGrid = (doc) =>
+  throughCS5(doc?.versionInfo?.readerName) || doc?.versionInfo?.readerName === 'Adobe Photoshop Elements 10.0'
 const fixed = 16
 const quantize = (v, s) => Math.floor(v * s * fixed + 0.25) / fixed
 const ySample = 0.5 - 0.5 / fixed
@@ -12,10 +16,16 @@ const ySample = 0.5 - 0.5 / fixed
 // Evaluate flatness on whole subpixels. Half splits round each Bernstein
 // sum just once. Rounding the intermediate lerps changes small ellipses.
 const scaleX = horizontal * 32
-const scaleY = vertical * 32
 const xGrid = (x) => Math.round(x * scaleX)
-const yGrid = (y) => Math.round(y * scaleY)
-function cubic(out, x, y, a, b, c, d, u, v, depth) {
+// Photoshop stops at 128 chords per monotone cubic, even if a child
+// still fails the flatness test. Deeper subdivision enlarges large disks
+// and changes the coverage of small tiles cut from long paths.
+const curveDepth = 7
+// Subdivision adds a half-unit bias then truncates towards zero. This
+// differs from rounding for off-page coordinates. Do not apply the bias
+// to input knots, the extrema split or the flatness test.
+const splitValue = (v) => Math.trunc(v + 0.5)
+function cubic(out, x, y, a, b, c, d, u, v, depth, scaleY) {
   const left = Math.floor(x / 32)
   const top = Math.floor(y / 32)
   const dx = Math.floor(u / 32) - left
@@ -27,38 +37,44 @@ function cubic(out, x, y, a, b, c, d, u, v, depth) {
     out.push(u / scaleX, v / scaleY)
     return out.length <= 1048576
   }
-  const mx = Math.round((x + 3 * (a + c) + u) / 8)
-  const my = Math.round((y + 3 * (b + d) + v) / 8)
+  const mx = splitValue((x + 3 * (a + c) + u) / 8)
+  const my = splitValue((y + 3 * (b + d) + v) / 8)
   return (
     cubic(
       out,
       x,
       y,
-      Math.round((x + a) / 2),
-      Math.round((y + b) / 2),
-      Math.round((x + 2 * a + c) / 4),
-      Math.round((y + 2 * b + d) / 4),
+      splitValue((x + a) / 2),
+      splitValue((y + b) / 2),
+      splitValue((x + 2 * a + c) / 4),
+      splitValue((y + 2 * b + d) / 4),
       mx,
       my,
       depth - 1,
+      scaleY,
     ) &&
     cubic(
       out,
       mx,
       my,
-      Math.round((a + 2 * c + u) / 4),
-      Math.round((b + 2 * d + v) / 4),
-      Math.round((c + u) / 2),
-      Math.round((d + v) / 2),
+      splitValue((a + 2 * c + u) / 4),
+      splitValue((b + 2 * d + v) / 4),
+      splitValue((c + u) / 2),
+      splitValue((d + v) / 2),
       u,
       v,
       depth - 1,
+      scaleY,
     )
   )
 }
-export function flattenContour(path) {
-  const a = path.knots
-  if (!a?.length) return []
+export function flattenContour(path, legacy = false) {
+  if (!path.knots?.length) return []
+  const a = legacy
+    ? path.knots.map(({ points }) => ({ points: points.map((x) => Math.round(x * 32) / 32) }))
+    : path.knots
+  const scaleY = (legacy ? 5 : 15) * 32
+  const yGrid = (y) => Math.round(y * scaleY)
   const points = [a[0].points[2], a[0].points[3]]
   for (let i = 0; i < a.length - (path.open ? 1 : 0); i++) {
     const p = a[i].points,
@@ -71,7 +87,7 @@ export function flattenContour(path) {
         [yGrid(p[3]), yGrid(p[5]), yGrid(q[1]), yGrid(q[3])],
       ]
       for (const [x, y] of monotonePieces(segment)) {
-        if (!cubic(points, x[0], y[0], x[1], y[1], x[2], y[2], x[3], y[3], 14)) return null
+        if (!cubic(points, x[0], y[0], x[1], y[1], x[2], y[2], x[3], y[3], curveDepth, scaleY)) return null
       }
     }
     if (points.length > 1048576) return null
@@ -79,7 +95,7 @@ export function flattenContour(path) {
   return points
 }
 
-function collect(events, coords, top, bottom, state) {
+function collect(events, coords, top, bottom, state, vertical) {
   for (let i = 0, j = coords.length - 2; i < coords.length; j = i, i += 2) {
     const y = quantize(coords[j + 1], vertical),
       v = quantize(coords[i + 1], vertical)
@@ -159,8 +175,9 @@ function step(out, base, limit, t, sign) {
   if (r && t - r + horizontal < limit) out[idx + 1] += sign * r
 }
 
-export function vectorCoverage(paths, box, invert = false) {
+export function vectorCoverage(paths, box, invert = false, legacy = false, depth = box.typeDoc?.depth ?? box.depth) {
   const { x, y, w, h } = box
+  const vertical = legacy ? 5 : 15
   if (![x, y, w, h].every(Number.isSafeInteger) || !paths.length || w <= 0 || h <= 0 || w * h > 0x4000000)
     return null
   const top = y * vertical,
@@ -186,11 +203,12 @@ export function vectorCoverage(paths, box, invert = false) {
       // than in edge crossings even if all of them fall outside the tile.
       if (groups.length > 4096 || groups.length * h * vertical > 8388608) return null
     }
-    const coords = path.coords || flattenContour(path)
+    const drawing = alignContour(path, box.pathTransform)
+    const coords = drawing.coords || flattenContour(drawing, legacy)
     if (
       !coords ||
       (vertices += coords.length) > 2097152 ||
-      !collect(group.events, coords, top, bottom, state)
+      !collect(group.events, coords, top, bottom, state, vertical)
     )
       return null
   }
@@ -212,11 +230,15 @@ export function vectorCoverage(paths, box, invert = false) {
       step(out, base, limit, runs[j + 1], -1)
     }
   }
+  // Modern float masks convert their 255-step coverage by multiplying
+  // with a single-precision reciprocal. Keep the legacy 85-step grid.
+  const total = horizontal * vertical
+  const scale = depth === 32 && !legacy ? Math.fround(1 / total) : 1 / total
   for (let base = 0; base < out.length; base += w) {
     let value = 0
     for (let i = base; i < base + w; i++) {
       value += out[i]
-      out[i] = (invert ? 255 - value : value) / 255
+      out[i] = (invert ? total - value : value) * scale
     }
   }
   return out

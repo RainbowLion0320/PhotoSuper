@@ -3,6 +3,7 @@ import { escape } from './ui.js'
 import { migrationCopy } from './migrate-copy.js'
 import { readFontPreset } from '../core/type-search.js'
 import { plainSourcePath } from '../core/migration-zip.js'
+import { previewNotice } from '../core/preview-source.js'
 import { openProfileOptions } from './profile-panel.js'
 import { profileLoader, bindProfileSource, usableProfiles } from './profile-source.js'
 
@@ -21,7 +22,7 @@ function riskDetail(row) {
   if (!row.photoshop?.length) return ''
   const n = row.photoshop.length
   const protectedLayers = row.output && row.protection
-  const title = protectedLayers ? '已保护 ' + n + ' 个调整层' : n + ' 个调整层有风险'
+  const title = protectedLayers ? '已保护 ' + n + ' 个图层' : n + ' 个图层有风险'
   const summary = protectedLayers
     ? '智能对象内有 ' +
       protectedLayers.embeddedLayers +
@@ -29,13 +30,25 @@ function riskDetail(row) {
       protectedLayers.remainingLayers +
       ' 层。屏幕预览最大色阶差 ' +
       protectedLayers.display.max +
-      '。请用 PhotoSuper 编辑内部调整。以下为原稿风险。'
+      '。请用 PhotoSuper 编辑内部图层。以下为原稿风险。'
     : ''
   const items = row.photoshop.map(
     (r) =>
       `<p><strong>${escape(r.name || r.kind)}${r.visible ? '' : '（隐藏）'}</strong> · ${escape(r.message)}</p>`,
   )
   return `<details data-risk><summary>${title}</summary>${summary ? '<p>' + summary + '</p>' : ''}${items.join('')}</details>`
+}
+
+function previewDetail(row) {
+  if (row.error || (!row.previewIssue && !row.previewRepair)) return ''
+  const warning = row.previewIssue === 'missing' ? '原稿缺少完整的合成预览。' : previewNotice[row.previewIssue]
+  const repair = row.previewRepair
+  const title = repair ? '已按图层重建预览' : '预览可能异常，已保留原稿'
+  const readback = repair?.readback
+  const result = readback
+    ? readback.max ? '重开后与重绘结果最大相差 ' + readback.max + ' 级。' : '重开后与重绘结果逐像素一致。'
+    : '可在左侧选择仅修复异常预览。'
+  return `<details data-risk data-preview-result><summary>${title}</summary><p>${escape((warning || '') + result)}</p></details>`
 }
 
 function entry(row) {
@@ -46,8 +59,9 @@ function entry(row) {
     row.typeLayers && row.typeLayers + ' 个文字层',
     row.embedded && '嵌入 ' + row.embedded + ' 份素材',
     row.thumbnail && '缩略图已更新',
+    row.previewRepair?.restoredText && '补绘 ' + row.previewRepair.restoredText + ' 个文字层',
     row.workingProfile && '临时 CMYK · ' + row.workingProfile,
-    row.unchanged && '原样复制',
+    row.unchanged && (row.previewRepair ? '文件内容未变' : '原样复制'),
   ].filter(Boolean)
   const detail =
     error ||
@@ -58,7 +72,7 @@ function entry(row) {
     ? [source, '→ ' + output, ...changes, ...(warnings || []), row.sha256].join('\n')
     : source
   return `<li class="${status}" title="${escape(about)}">
-   <div><b>${escape(title)}</b><small>${escape(detail)}</small>${riskDetail(row)}</div>
+   <div><b>${escape(title)}</b><small>${escape(detail)}</small>${previewDetail(row)}${riskDetail(row)}</div>
    <span>${row.bytes ? units(row.bytes) : '—'}</span>
    <em>${states[status]}</em>
  </li>`
@@ -77,9 +91,24 @@ export function projectMigrate(files, download) {
    <section>
     <strong>文稿副本</strong>
     <p>保留目录和 PSD、PSB 格式。分层 PDF 和 TIFF 按页迁移。原稿保留在本机。</p>
+    <label class="pmRebuild">合成预览
+     <select data-rebuild aria-label="合成预览">
+      <option value="">保留原预览</option>
+      <option value="flagged">仅修复异常预览</option>
+      <option value="all">全部按图层重绘</option>
+     </select>
+    </label>
+    <p data-rebuild-info></p>
+    <label hidden data-restore-label><input type="checkbox" data-restore>补绘缺失文字</label>
+    <label hidden class="pmRebuild" data-placement-label>文字位置
+     <select data-placement aria-label="补绘文字位置">
+      <option value="keep">保留原位置</option>
+      <option value="fit">移入画布</option>
+     </select>
+    </label>
     <label><input type="checkbox" data-preview>更新内嵌缩略图</label>
-    <label><input type="checkbox" data-protect>保护易丢失的调整层</label>
-    <p data-protect-info>预检会列出 Photoshop 重存时可能丢失的调整层。未勾选时保留原分层结构。</p>
+    <label><input type="checkbox" data-protect>保护易丢失的调整层和渐变</label>
+    <p data-protect-info>预检会列出 Photoshop 重存时可能丢失的图层或色标。未勾选时保留原分层结构。</p>
    </section>
    <section data-press>
     <strong>未标记的 CMYK 文稿</strong>
@@ -131,6 +160,7 @@ export function projectMigrate(files, download) {
   const pending = files.map((f) => ({ source: plainSourcePath(f), bytes: f.size, status: 'pending' }))
   let { workingProfile } = openProfileOptions()
   const protect = q('[data-protect]')
+  const rebuild = q('[data-rebuild]'), restore = q('[data-restore]'), placement = q('[data-placement]')
   const protectionHint = q('[data-protect-info]').textContent
   let preset,
     materials = [],
@@ -172,6 +202,7 @@ export function projectMigrate(files, download) {
   }
   function reset() {
     rows = pending
+    box.classList.remove('pmComplete')
     page = 0
     report = null
     issues.checked = false
@@ -179,8 +210,17 @@ export function projectMigrate(files, download) {
     q('[data-forget]').hidden = !materials.length
     q('[data-reset]').hidden = !preset
     q('[data-protect-info]').textContent = protect.checked
-      ? '把有风险的调整及相关图层嵌入智能对象，含隐藏源稿。无法安全保护的页面将跳过。'
+      ? '把有风险的图层及其依赖嵌入智能对象，含隐藏源稿。无法安全保护的页面将跳过。'
       : protectionHint
+    q('[data-restore-label]').hidden = !rebuild.value
+    if (!rebuild.value) restore.checked = false
+    q('[data-placement-label]').hidden = !restore.checked
+    if (!restore.checked) placement.value = 'keep'
+    q('[data-rebuild-info]').textContent = !rebuild.value
+      ? '预检会标出白边、空白或缺少文字画面的文稿。'
+      : (rebuild.value === 'all' ? '所有可重绘的副本都可能改变外观。' : '仅重绘缺少预览或预览异常的副本。') +
+        (placement.value === 'fit' ? '只移动被裁切的补绘文字，放不下时等比缩小。'
+          : restore.checked ? '补绘后请核对字体和基线。' : '缺少文字画面的文稿将保留原预览。')
     q('[data-clear-press]').hidden = !workingProfile
     q('[data-press-info]').textContent = workingProfile
       ? '临时使用 ' + workingProfile.name + '。副本仍保留未标记状态。'
@@ -215,6 +255,8 @@ export function projectMigrate(files, download) {
           assets: materials,
           preset,
           previews: q('[data-preview]').checked,
+          rebuildPreviews: rebuild.value || undefined,
+          restoreText: restore.checked && placement.value === 'fit' ? 'fit' : restore.checked,
           protectAdjustments: protect.checked,
           workingProfile,
         },
@@ -254,18 +296,18 @@ export function projectMigrate(files, download) {
       rows = report.files
       page = 0
       display()
+      box.classList.add('pmComplete')
+      q('.pmBody').scrollTop = 0
       message(
         (preflight ? '预检完成' : '已生成迁移包') +
           ' · ' +
           units(report.bytes) +
-          ' · 嵌入 ' +
-          embedded +
-          ' 份素材 · 更新 ' +
-          typeLayers +
-          ' 个文字层、' +
-          thumbnails +
-          ' 张缩略图' +
-          (atRisk ? ' · 已保护 ' + protectedAdjustments + ' / ' + atRisk + ' 个风险调整层' : ''),
+          (rebuild.value ? ' · 重建 ' + report.summary.rebuiltPreviews + ' 份预览' : '') +
+          (report.summary.restoredText ? ' · 补绘 ' + report.summary.restoredText + ' 个文字层' : '') +
+          (embedded ? ' · 嵌入 ' + embedded + ' 份素材' : '') +
+          (typeLayers ? ' · 更新 ' + typeLayers + ' 个文字层' : '') +
+          (thumbnails ? ' · 更新 ' + thumbnails + ' 张缩略图' : '') +
+          (atRisk ? ' · 已保护 ' + protectedAdjustments + ' / ' + atRisk + ' 个风险图层' : ''),
         !!(review || failed),
       )
     } catch (e) {
@@ -322,6 +364,7 @@ export function projectMigrate(files, download) {
     reset()
   }
   q('[data-preview]').onchange = reset
+  rebuild.onchange = restore.onchange = placement.onchange = reset
   protect.onchange = reset
   q('[data-clear-press]').onclick = () => {
     workingProfile = undefined

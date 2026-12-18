@@ -10,6 +10,7 @@ import { inheritRaster } from './raster-input.js'
 import { supplementaryPatterns } from './pattern-reader.js'
 import { hasPattern, legacySampling } from './pattern-origin.js'
 import { detectPatternSampling } from './pattern-preview.js'
+import { detectGradientPhases } from './gradient-dither.js'
 import { editSlices, describeSlices } from './slices.js'
 import { syncLayerSlices } from './slice-layout.js'
 import { loadSlices, saveSlices } from './slice-record.js'
@@ -59,7 +60,7 @@ import { needsTypeStory } from './type-kern.js'
 import { typeChanges } from './type-search.js'
 import { readNativeStack } from './stack-native.js'
 import { restoreToning } from './hdr-header.js'
-import { textCapabilities, typeOptions } from './text-style.js'
+import { importTypeSize, textCapabilities, typeOptions } from './text-style.js'
 import { loadPaths, pathChange, savePathResources } from './path-resources.js'
 import { missingPathOrigins, repairPathOrigins } from './path-repair.js'
 import { shapeOriginGaps, repairShapeOrigins } from './line-repair.js'
@@ -118,9 +119,10 @@ import { retouchStroke } from './retouch.js'
 import { inkStroke } from './ink.js'
 import { shapePixels } from './shape-paint.js'
 import { newShape, editShape, editVectorMask, shapeInfo } from './shape-edit.js'
-import { shapeLabels, transformPaths, moveOrigins, validatePaths } from './paths.js'
+import { shapeLabels, transformPaths, moveOrigins, validatePaths, composeMatrix } from './paths.js'
 import { writeFixed, quantizeFixed } from './fixed-mode.js'
-import { restoreFloatComposite } from './float-matte.js'
+import { floatProjection, restoreFloatComposite, writeFloatMatte } from './float-matte.js'
+import { writeWordMatte } from './word-blend.js'
 import { colorCount } from './merged.js'
 import {
   hydratePhotoshopPixels,
@@ -133,8 +135,8 @@ import { componentEdit, carryEdits } from './component-edit.js'
 import { refreshThumbnail } from './thumbnail.js'
 import { noteCompositeEdit } from './composite-edits.js'
 import { rememberInks, separatedMode, editedPlanes } from './process-pixels.js'
-import { renderPrecise, renderRegion } from './compositor.js'
-import { previewState, rebuildIssue, suspectSolidPreview } from './preview-source.js'
+import { renderPrecise, renderRegion, renderTile } from './compositor.js'
+import { previewState, rebuildIssue, detectPreviewIssue, missingTextPixels, restorableText, fitMissingType } from './preview-source.js'
 import { readPhotoshop as readPsd, writePhotoshop as writePsdUint8Array, colorData } from './psd-codec.js'
 import { adjustmentOrigin } from './adjustment-record.js'
 import { styleOrigin } from './style-record.js'
@@ -526,6 +528,11 @@ export function openDocument(input, fileOptions = {}) {
     if (scan && cursor !== scan.records.length) lock('图层数与原始记录不符。')
   }
   const textLayers = flatten(doc.layers).filter((l) => l.type === 'text')
+  for (const { text } of textLayers) {
+    importTypeSize(text, doc.resolution)
+    if (text?.implicitSize) warn('原稿有文字未指定字号，按 12 磅和文档分辨率排版。')
+    if (text?.implicitFont) warn('原稿有文字未指定字体，暂用文档默认字体。其他电脑重排时可能更换字形。')
+  }
   // Preserve an imported standalone TySh layout. A PSD with no text at
   // all can still receive a modern engine on the first paste or type edit.
   if (!doc.txtCache && textLayers.length) doc.localTextOnly = true
@@ -537,6 +544,10 @@ export function openDocument(input, fileOptions = {}) {
       for (const l of textLayers) l.textProtected = true
       warn('全局文字索引无法核实，已保护文字内容。' + e.message)
     }
+  }
+  // A standalone TySh can keep a raster composited with modern text
+  // gamma even if a third-party writer omitted the shared Txt2 block.
+  if (textLayers.length) {
     const refresh = []
     const gamma = readTextGamma(doc, textLayers, refresh)
     if (refresh.length) doc.textBlendRefresh = refresh
@@ -549,11 +560,14 @@ export function openDocument(input, fileOptions = {}) {
   doc.baseCount = doc.layers.length
   const sampling = detectPatternSampling(doc)
   if (sampling) sampling.layer.patternSampling = sampling.hint
+  detectGradientPhases(doc, scan, renderTile)
   restoreFloatComposite(doc, scan, warn)
   loadTimeline(doc, psd.imageResources, scan, warn)
   loadFrames(doc, psd.imageResources?.animations, warn, scan)
   loadComps(doc, psd.imageResources?.layerComps, warn, scan)
-  if (suspectSolidPreview(doc, renderRegion)) doc.solidPreview = true
+  const previewIssue = textLayers.some(missingTextPixels) && restorableText(doc).length
+    ? 'text' : detectPreviewIssue(doc, renderRegion)
+  if (previewIssue) doc.previewIssue = previewIssue
   return doc
 }
 
@@ -631,9 +645,12 @@ export function inspectDocument(d) {
             }
           : undefined,
         text: l.text?.text,
+        missingTextPixels: missingTextPixels(l) || undefined,
         typography: l.text
           ? {
               ...typeOptions(l.text),
+              implicitSize: l.text.implicitSize || undefined,
+              implicitFont: l.text.implicitFont || undefined,
               matrix: l.text.transform,
               box: l.text.boxBounds,
               runs: l.text.styleRuns?.map((r) => ({ length: r.length, style: r.style })),
@@ -951,6 +968,9 @@ function encodeDocument(d) {
     trimImageData: false,
     invalidateTextLayers: !psd.engineData,
   })
+  if (d.layersChanged && floatProjection(d)) writeFloatMatte(fresh, scanPSD(fresh), psd.imageData)
+  if (d.depth === 16 && d.layersChanged && !psd.imageData.process)
+    writeWordMatte(fresh, scanPSD(fresh), psd.imageData)
   prepareKnockouts(fresh, plan)
   preciseTimelineKeys(fresh, plan)
   const before =
@@ -1491,6 +1511,53 @@ function command(d, o) {
   } else throw new Error('未知操作 ' + op)
   return l.id
 }
+// Rebuild only absent type channels on request. Preserve TySh and Txt2,
+// including the original coordinates, fonts, runs and private fields.
+// Stage the whole change before touching any layer or history entry.
+function restoreTextPreviews(d) {
+  const pending = []
+  let remaining = 40_000_000
+  for (const layer of restorableText(d)) {
+    assertText(d, layer)
+    const { canvas, left, top, right, bottom } = textPixels({}, layer.text, { layer, doc: d, maxPixels: remaining })
+    remaining -= canvas.width * canvas.height
+    pending.push({ layer, cache: { canvas, left, top, right, bottom } })
+  }
+  check(pending.length, '没有可重绘的缺失文字。请检查图层锁定和文字保护状态。')
+  for (const { layer, cache } of pending) {
+    Object.assign(layer, cache)
+    mark(layer, 'pixels', 'textPosition')
+  }
+}
+
+// Move only recovered, clipped text and only at explicit request. Use
+// the normal affine operation so linked masks, text matrices, undo and
+// layer comps stay in sync. Never move another linked layer with it.
+function fitTextPreviews(d) {
+  const ids = restorableText(d).map(l => l.id)
+  const next = snapshot(d)
+  restoreTextPreviews(next)
+  for (const id of ids) {
+    const before = locate(next, id).l
+    const matrix = fitMissingType(next, before)
+    if (!matrix) continue
+    applyOperation(next, { op: 'transform', id, linked: false, matrix })
+    const layer = locate(next, id).l
+    // Preserve the exact affine values instead of a numerical round-trip
+    // through a four-corner transform.
+    layer.text = { ...layer.text, transform: composeMatrix(matrix, before.text.transform) }
+    if (matrix[0] < 1) {
+      // Re-render the live glyphs instead of resampling their old pixels.
+      const limit = Math.min(40_000_000, (before.canvas.width + 8) * (before.canvas.height + 8))
+      const { canvas, left, top, right, bottom } = textPixels({}, layer.text, { doc: next, maxPixels: limit })
+      Object.assign(layer, { canvas, left, top, right, bottom })
+      mark(layer, 'pixels', 'textPosition')
+    }
+    check(!fitMissingType(next, layer), '文字仍超出画布，请按原位置重绘后调整字号或画布大小。')
+  }
+  Object.assign(d, next)
+}
+
 export function applyOperation(d, op, session) {
   if (op.unit && ['select', 'shape'].includes(op.op)) {
     check(['rectangle', 'ellipse'].includes(op.kind), '此单位只适用于矩形和椭圆')
@@ -1501,7 +1568,11 @@ export function applyOperation(d, op, session) {
   if (op.op === 'rebuildComposite') {
     const issue = rebuildIssue(d)
     check(!issue, issue)
-    // The embedded canvas and all source layer records remain immutable.
+    check(op.restoreText == null || typeof op.restoreText === 'boolean' || op.restoreText === 'fit',
+      '文字补绘选项无效')
+    if (op.restoreText === 'fit') fitTextPreviews(d)
+    else if (op.restoreText) restoreTextPreviews(d)
+    // The embedded canvas and all other source records remain immutable.
     // Force the writer to replace the merged planes even after metadata-only edits.
     d.recompose = d.rebuiltComposite = d.dirty = d.layersChanged = true
     return

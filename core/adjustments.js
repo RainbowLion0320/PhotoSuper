@@ -73,12 +73,17 @@ export function curveLUT(points) {
     const [x0, y0] = points[i],
       [x1, y1] = points[i + 1]
     const width = x1 - x0
+    // Evaluate the natural cubic in Hermite form. A straight
+    // segment is evaluated by the same basis as a curved segment.
+    const slope = (y1 - y0) / width
+    const left = (slope - (2 * second[i] + second[i + 1]) * width / 6) * width
+    const right = (slope + (2 * second[i + 1] + second[i]) * width / 6) * width
     for (let x = x0; x < x1; x++) {
       const a = (x1 - x) / width,
         b = (x - x0) / width
-      const straight = ((x1 - x) * y0 + (x - x0) * y1) / width
-      const bent = (((a ** 3 - a) * second[i] + (b ** 3 - b) * second[i + 1]) * width ** 2) / 6
-      lut[x] = Math.max(0, Math.min(255, Math.round(straight + bent)))
+      const start = a * a * (y0 * (3 - 2 * a) + b * left)
+      const end = b * b * (y1 * (3 - 2 * b) - a * right)
+      lut[x] = Math.max(0, Math.min(255, Math.round(start + end)))
     }
   }
   return lut

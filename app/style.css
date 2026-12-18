@@ -1761,6 +1761,41 @@ dialog::backdrop {
   font-size: 13px;
   color: var(--fg);
 }
+.rebuildPanel.withType .proofScene {
+  height: clamp(128px, calc(94dvh - 337px), 52dvh);
+}
+.rebuildPanel .proofType {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--fg);
+  cursor: pointer;
+}
+.rebuildPanel.withType .note {
+  overflow-wrap: anywhere;
+}
+.rebuildPanel .proofType label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  cursor: pointer;
+}
+.rebuildPanel .proofType select {
+  margin-left: auto;
+  width: 106px;
+  min-width: 0;
+  height: 28px;
+  font-size: 12px;
+}
+.rebuildPanel .proofType input {
+  margin: 0;
+  width: 15px;
+  height: 15px;
+  accent-color: var(--mint);
+}
 @media (max-width: 440px) {
   .proofPanel .channelTabs { width: 100%; gap: 4px; }
   .proofPanel .channelTabs button {
@@ -1771,6 +1806,15 @@ dialog::backdrop {
     margin: 0;
   }
   .proofPanel .proofScene { height: clamp(128px, calc(100dvh - 315px), 43dvh); }
+  .proofPanel:not(.rebuildPanel) .proofScene { height: clamp(105px, calc(100dvh - 380px), 43dvh); }
+  .proofPanel:not(.rebuildPanel) .proofStats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 7px 5px;
+  }
+  .proofStats strong { font-size: 14px; overflow-wrap: anywhere; }
+  .proofLegend b { max-width: 34%; }
+  .shapePanel [name=strokeMode] { min-width: 0; }
 }
 
 #panelTabs {

@@ -14,7 +14,7 @@ const values = (f, ...channels) => {
 function rgb(a, depth = 8) {
   return makeColorTransform(a, { mode: 'RGB', depth })
 }
-test('Levels quantizes input, tone and output independently and smooths the shadow singularity', () => {
+test('Levels uses a direct linear scale at unit gamma and a smooth toe with lifted midtones', () => {
   const lift = rgb({ type: 'levels', channels: [{ midtoneInput: 2 }] })
   const result = values(lift, 0, 1 / 255, 1)
   assert.deepEqual(
@@ -26,8 +26,9 @@ test('Levels quantizes input, tone and output independently and smooths the shad
     channels: [{ shadowInput: 12, highlightInput: 230, shadowOutput: 80, highlightOutput: 195 }],
   })
   for (let i = 0; i <= 255; i++) {
-    const q = Math.round(255 * Math.max(0, Math.min(1, (i - 12) / 218)))
-    const ref = Math.round(80 + (115 * q) / 255)
+    // Photoshop 27.4, row 5 of the mixed ramp. Separate rounding
+    // incorrectly maps 13 to 80, among 20 shifted values.
+    const ref = Math.round(80 + 115 * Math.max(0, Math.min(1, (i - 12) / 218)))
     assert.equal(Math.round(values(steps, i / 255, 0, 0)[0] * 255), ref)
   }
   const over = rgb({ type: 'levels', channels: [{ midtoneInput: 2 }] }, 32)

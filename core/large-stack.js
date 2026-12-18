@@ -265,6 +265,7 @@ function compose(s, page, layers, base, scan, display) {
   const encode = s.depth === 32 ? (v) => v : (v) => Math.round(Math.max(0, Math.min(1, v)) * max)
   doc.width = s.width
   doc.height = s.height
+  if (s.versionInfo) doc.versionInfo = s.versionInfo
   doc.patterns = display.patterns
   doc.recompose = true
   eachComponentTile(

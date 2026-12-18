@@ -1,5 +1,13 @@
 # Windows 桌面版和 Photoshop 往返实测
 
+## 0.1.4 分层重绘 · 2026-12-18
+
+[公开样本的逐项对照](psd-compatibility.md)与下面的实机合成测试分开计数。以下测试在 Photoshop 27.4 中打开生成的分层文件，另存并独立读回。
+
+- `tests/stroke-units.js` 与 `tests/check-stroke-units.py` 覆盖 9 份文件、450 个形状。固定像素、线宽倍数、分辨率和描边位置变化后，62,208,000 个通道值一致。
+- `tests/curved-borders.js` 与 `tests/check-curved-borders.py` 覆盖 6 份文件、384 个形状。PhotoSuper 保存重开再重绘均一致。对照 Photoshop 原生边缘，224 个形状完全一致，1,106 个像素相差超过 2 级，最大差 15 级。
+- `tests/hdr-solids.js` 与 `tests/check-hdr-solids.py` 覆盖 47 份独立的 32 位合成稿。检查原始浮点数、透明度和矢量颜色，720,896 个通道值一致。旧版 CS3 另测不透明颜色直写的精度。
+
 ## 0.1.2 菜单与预览 · 2026-12-17
 
 - 本轮共运行 107 个浏览器操作场景，包括分层文件重开、选区、文字、图层复合、颜色查找表、格式导出、大文件分区写回和报告页。报告页用带有刻意差异的模拟数据检查。Photoshop 的实机结果单独列在下方。

@@ -63,6 +63,66 @@ const separable = Object.freeze({
   subtract: (b, s) => Math.max(0, b - s),
   divide: (b, s) => (b === 0 ? 0 : s === 0 ? 1 : Math.min(1, b / s)),
 })
+
+// The byte compositor rounds some intermediate results, including the
+// soft-light endpoints and each stage of a burn/dodge. In particular 128
+// is neutral for light modes. Preserve the continuous definitions for
+// high depth, tools and intermediate Fill values.
+const mul8 = (b, s) => Math.round((b * s) / 255)
+const divide8 = (b, s) => b === 0 ? 0 : s === 0 ? 255 : Math.min(255, Math.round((255 * b) / s))
+const burn8 = (b, s) => 255 - divide8(255 - b, s)
+const dodge8 = (b, s) => divide8(b, 255 - s)
+const lower8 = (s) => Math.round((255 * s) / 128)
+const upper8 = (s) => Math.round((255 * (s - 128)) / 127)
+const softHigh = Uint8Array.from({ length: 256 }, (_, b) =>
+  Math.round(b < 64 ? ((16 * b / 255 - 12) * b / 255 + 4) * b : Math.sqrt(b * 255)),
+)
+const byteModes = Object.freeze({
+  multiply: mul8,
+  screen: (b, s) => 255 - mul8(255 - b, 255 - s),
+  overlay: (b, s) => b < 128 ? mul8(2 * b, s) : 255 - mul8(510 - 2 * b, 255 - s),
+  'color burn': burn8,
+  'color dodge': dodge8,
+  // These are exact as ordinary sums. They still need a byte entry
+  // so makeBlend scales the source before clipping when Fill changes
+  // or the layer's own transparency participates in the blend.
+  'linear burn': (b, s) => Math.max(0, b + s - 255),
+  'linear dodge': (b, s) => Math.min(255, b + s),
+  difference: (b, s) => Math.abs(b - s),
+  divide: divide8,
+  exclusion: (b, s) => b + s - 2 * mul8(b, s),
+  'hard light': (b, s) => s < 128 ? mul8(b, 2 * s) : 255 - mul8(255 - b, 511 - 2 * s),
+  'soft light': (b, s) => s < 128
+    ? b - mul8(b - mul8(b, b), 255 - 2 * s)
+    : b + mul8(softHigh[b] - b, 2 * s - 256),
+  'linear light': (b, s) => Math.max(0, Math.min(255, b + 2 * s - 256)),
+  'pin light': (b, s) => s < 128 ? Math.min(b, lower8(s)) : Math.max(b, upper8(s)),
+  'vivid light': (b, s) => s === 0 ? 0 : s === 255 ? 255
+    : s < 128 ? burn8(b, lower8(s)) : dodge8(b, upper8(s)),
+  'hard mix': (b, s) => b + s > 255 || (b + s === 255 && b >= 128) ? 255 : 0,
+})
+// The neutral point is different on the two halves of Vivid Light.
+// Quantize after scaling the split ramp, before division. Hard Mix has
+// 254 intermediate steps and a separate binary result at full strength.
+export function fill8(mode, b, s, f) {
+  if (!f) return b
+  if (f === 255 && byteModes[mode]) return byteModes[mode](b, s)
+  switch (mode) {
+    case 'linear burn': return Math.max(0, b - mul8(255 - s, f))
+    case 'linear dodge': return Math.min(255, b + mul8(s, f))
+    case 'difference': return Math.abs(b - mul8(s, f))
+    case 'color burn': return burn8(b, 255 - mul8(255 - s, f))
+    case 'color dodge': return dodge8(b, mul8(s, f))
+    case 'vivid light': return s < 128
+      ? burn8(b, 255 - mul8(255 - lower8(s), f))
+      : dodge8(b, mul8(upper8(s), f))
+    case 'linear light': return Math.max(0, Math.min(255, b + mul8(2 * s - 255, f) - 1))
+    case 'hard mix': {
+      const strength = mul8(254, f)
+      return divide8(Math.max(0, b - strength + mul8(s, strength)), 255 - strength)
+    }
+  }
+}
 const neutral = Object.freeze({
   'color burn': 1,
   'linear burn': 1,
@@ -183,15 +243,25 @@ export function makeBlend(mode, fill = 1, transparencyShapesLayer = true, depth)
     !Object.hasOwn(blendNames, mode)
   )
     return null
-  const fn = separable[mode]
-  if (!fn) return (out, r, g, b, x, y, z) => nonseparable(mode, out, r, g, b, x, y, z, depth)
+  const continuous = separable[mode]
+  if (!continuous) return (out, r, g, b, x, y, z) => nonseparable(mode, out, r, g, b, x, y, z, depth)
+  const byte = depth === 8 && byteModes[mode]
+  const fn = byte
+    ? (b, s) => byte(Math.round(clamp01(b) * 255), Math.round(clamp01(s) * 255)) / 255
+    : continuous
   const pivot = neutral[mode]
   if ((pivot != null || mode === 'hard mix') && (fill < 1 || !transparencyShapesLayer)) {
     const part = (b, s, t) => {
       if (t >= 1) return fn(b, s)
       if (t <= 0) return b
+      if (byte) {
+        const f = Math.round(255 * t)
+        if (!f) return b
+        const color = fill8(mode, Math.round(clamp01(b) * 255), Math.round(clamp01(s) * 255), f)
+        return b + (color / 255 - b) / t
+      }
       const v =
-        mode === 'hard mix' ? clamp01(b + (t * (b + s - 1)) / (1 - t)) : fn(b, pivot + t * (s - pivot))
+        mode === 'hard mix' ? clamp01(b + (t * (b + s - 1)) / (1 - t)) : continuous(b, pivot + t * (s - pivot))
       return b + (v - b) / t
     }
     return (out, r, g, b, x, y, z, alpha = 1) => {
@@ -219,10 +289,15 @@ export function processBlend(mode, fill = 1, shape = true, depth) {
   const choose = mode === 'darker color' || mode === 'lighter color'
   const transfer = mode === 'luminosity'
   const individual = !!separable[mode]
+  // Photoshop rounds twice on an 8-bit press plate. First convert CMY
+  // to lightness, then apply the black plate and compare the byte bins.
+  const light = depth === 8
+    ? (r, g, b, k) => Math.round(integerLum(r, g, b, 255) * k)
+    : (r, g, b, k) => lum(r, g, b) * k
   return (out, r, g, b, x, y, z, alpha = 1, k, s) => {
     if (choose) {
-      const a = lum(r, g, b) * k,
-        c = lum(x, y, z) * s
+      const a = light(r, g, b, k),
+        c = light(x, y, z, s)
       const use = mode === 'darker color' ? c < a : c > a
       out[0] = use ? x : r
       out[1] = use ? y : g
@@ -238,17 +313,31 @@ export function processBlend(mode, fill = 1, shape = true, depth) {
 
 // Blend If splits the black and white handles into two independent ramps.
 // ag-psd exposes the exact four channel bytes in file order.
-function ramp(p) {
+function ramp(p, byte) {
   if (!p || p.length !== 4 || (p[0] === 0 && p[1] === 0 && p[2] === 255 && p[3] === 255)) return null
-  const [lo, start, stop, hi] = p.map((n) => n / 255)
+  if (byte) {
+    // In 8-bit documents the outer sample is the first included bin.
+    // A split across two adjacent gray levels therefore has a middle
+    // step (127), not a discontinuity from zero to full opacity.
+    const [lo, start, stop, hi] = p
+    return (x) => {
+      const v = Math.round(255 * x)
+      if (v < lo || v > hi) return 0
+      if (v < start) return Math.floor((255 * (v - lo + 1)) / (start - lo + 1)) / 255
+      if (v > stop) return Math.floor((255 * (hi - v + 1)) / (hi - stop + 1)) / 255
+      return 1
+    }
+  }
+  const [lo, start, stop, hi] = Array.from(p, (n) => n / 255)
   return (x) =>
     x < lo || x > hi ? 0 : x < start ? (x - lo) / (start - lo) : x > stop ? (hi - x) / (hi - stop) : 1
 }
-export function blendIf(ranges, linear = false, process = false) {
+export function blendIf(ranges, linear = false, process = false, depth) {
   if (!ranges) return null
+  const byte = depth === 8 && !process && !linear
   const pairs = [
-    [ramp(ranges.compositeGrayBlendSource), ramp(ranges.compositeGraphBlendDestinationRange)],
-    ...(ranges.ranges || []).slice(0, process ? 4 : 3).map((p) => [ramp(p.sourceRange), ramp(p.destRange)]),
+    [ramp(ranges.compositeGrayBlendSource, byte), ramp(ranges.compositeGraphBlendDestinationRange, byte)],
+    ...(ranges.ranges || []).slice(0, process ? 4 : 3).map((p) => [ramp(p.sourceRange, byte), ramp(p.destRange, byte)]),
   ]
   if (!pairs.some(([s, d]) => s || d)) return null
   // Split handles are specified on the 0..255 brightness scale. The
@@ -259,8 +348,31 @@ export function blendIf(ranges, linear = false, process = false) {
       ? samples.black[i / 4]
       : k
         ? component(samples[i + k - 1])
+        : byte ? integerLum(samples[i], samples[i + 1], samples[i + 2], 255) / 255
         : lum(component(samples[i]), component(samples[i + 1]), component(samples[i + 2])) *
           (process ? samples.black[i / 4] : 1)
+  if (byte) {
+    // Photoshop multiplies the channel ramps in RGB order, then Gray.
+    // Each multiplication rounds to the nearest byte. Source and
+    // underlying ranges are applied at different stages of compositing.
+    function side(which) {
+      const indices = []
+      for (let k = 1; k < pairs.length; k++) if (pairs[k][which]) indices.push(k)
+      if (pairs[0][which]) indices.push(0)
+      if (!indices.length) return
+      return (samples, i, value) => {
+        let a = Math.round(value * 255)
+        for (const k of indices) a = Math.round(a * pairs[k][which](read(samples, i, k)))
+        return a / 255
+      }
+    }
+    const source = side(0), underlying = side(1)
+    const gate = (src, back, i) => {
+      const a = source ? source(src, i, 1) : 1
+      return underlying && back[i + 3] > 0 ? underlying(back, i, a) : a
+    }
+    return Object.assign(gate, { source, underlying })
+  }
   return (src, back, i) => {
     let a = 1
     for (let k = 0; k < pairs.length; k++) {
@@ -291,14 +403,34 @@ const grain = (() => {
   next()
   return Uint8Array.from({ length: 1 << 14 }, () => next() >>> 23)
 })()
+// A legacy gradient starts a run of contiguous noise at each scan line.
+// It wraps the start of the next row, not each individual column.
+export const grainPeriod = 12281
+export const grainByte = (index) => grain[index]
 function coordinate(v) {
   return (Math.imul(v, 1103515245) + 12345) >>> 3
+}
+function grainAt(x, y) {
+  return grain[coordinate(x ^ coordinate(y)) & (grain.length - 1)]
+}
+// A seeded gradient references the same byte table as Dissolve, with
+// an independent salt for each color plane and for transparency (-6).
+// The coordinates are relative to the start of the gradient axis.
+export function gradientGrain(seed, channel) {
+  const key = coordinate(0x3461a0 - seed - channel * 65537)
+  return (x, y) => grainAt((x - 1) ^ key, (y - 1) ^ key)
+}
+
+// Layer style noise is additive. The same coordinate sequence as Dissolve
+// is interpreted as a signed byte and scaled by an 8-bit strength.
+export function styleNoise(x, y, amount) {
+  const signed = (grainAt(x, y) << 24) >> 24
+  return (signed * Math.round(amount * 255)) / (128 * 255)
 }
 function threshold(x, y, alpha) {
   if (!(alpha > 0)) return 0
   if (alpha >= 1) return 1
-  const index = coordinate(x ^ coordinate(y)) & (grain.length - 1)
-  return Math.round(alpha * 255) >= grain[index] ? 1 : 0
+  return Math.round(alpha * 255) >= grainAt(x, y) ? 1 : 0
 }
 // Pixel coverage (including masks), layer opacity and fill are sampled
 // independently. Blend If then attenuates the selected pixels continuously.
@@ -318,8 +450,8 @@ export function dissolvedFill(x, y, fill) {
 export function mapDither(x, y, doc) {
   const w = doc.width
   const stride = w * doc.height > 1024 * 1024 ? Math.min(1024, w - Math.floor(x / 1024) * 1024) : w
-  const offset = (x + y * stride) % 12281
+  const offset = (x + y * stride) % grainPeriod
   // 16-bit hosts can start at a new phase on each open. Use a stable phase
   // for edits to avoid flicker between preview, export and subsequent saves.
-  return (grain[offset < 0 ? offset + 12281 : offset] & 31) - 16
+  return (grain[offset < 0 ? offset + grainPeriod : offset] & 31) - 16
 }

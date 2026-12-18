@@ -19,16 +19,17 @@ export function strokeDashes(dashes, cap, center) {
   return out.length < 2 ? [] : out
 }
 
-export function dashAppearance(dashes = [], cap = 'butt', center = false) {
-  const sizes = strokeDashes(dashes, cap, center)
+export function dashAppearance(dashes = [], cap = 'butt', center = false, scale = 1) {
+  const pixels = scale === 1 ? dashes : dashes.map(v => v * scale)
+  const sizes = strokeDashes(pixels, cap, center)
   if (
     !sizes ||
-    dashes.some((v) => v > 4096) ||
+    dashes.some((v) => !Number.isFinite(v) || v < 0 || v > 4096) ||
     dashes.length > 64 ||
     (dashes.length && !dashes.some((v) => v > 0))
   )
     return { error: '虚线最多 64 个数值，每个在 0 到 4096 之间，且不能全为零。' }
-  const changed = sizes.length !== dashes.length || sizes.some((v, i) => v !== dashes[i])
+  const changed = sizes.length !== pixels.length || sizes.some((v, i) => v !== pixels[i])
   const pattern = sizes.length % 2 ? [...sizes, ...sizes] : sizes
   const period = pattern.reduce((total, v) => total + v, 0)
   let warning

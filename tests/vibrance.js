@@ -130,7 +130,7 @@ for (let depth of [8, 16])
     } else d = vibDoc(depth, settings, colors)
     const b = save(d)
     const l = verifySaved(d, b).layers[1]
-    assert.equal(l.adjustment.vibrance, vibrance)
+    assert.equal(l.adjustment.vibrance ?? 0, vibrance)
     assert.equal(l.adjustment.saturation ?? 0, saturation)
     write(join(out, file), b, { flag: 'wx' })
     entries.push({ depth, file, vibrance, saturation, width: d.width, height: d.height })

@@ -4,6 +4,10 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { filePathMask, makeGeometry, transformPaths } from '../core/paths.js'
 import { vectorCoverage } from '../core/vector-raster.js'
+import { pathPlane } from '../core/planes.js'
+import { largeIndex } from '../core/large-index.js'
+import { byteSource } from '../core/large-source.js'
+import { writePsd } from 'ag-psd'
 import { strokeBoundaries } from '../core/vector-outlines.js'
 import { strokePlane } from '../core/vector-stroke.js'
 import { independentContours } from '../core/vector-rings.js'
@@ -26,6 +30,32 @@ const rectangle = (x, y, w, h) =>
     [x, y + h],
   ])
 const bytes = (a) => Array.from(a, (v) => Math.round(v * 255))
+
+test('CS3 through CS5 snap control points before computing 85-step path coverage', async () => {
+  const d = { width: 80, height: 110 }
+  const shape = { kind: 'ellipse', x: 13, y: 9, width: 43, height: 76 }
+  const mask = filePathMask(makeGeometry(d, shape).vectorMask, d)
+  const original = structuredClone(mask)
+  const area = { x: 0, y: 0, w: 80, h: 110 }
+  const modern = bytes(pathPlane(mask, area))
+  for (const generation of ['CS3', 'CS4', 'CS5', 'CS6']) {
+    const versionInfo = { hasRealMergedData: true, readerName: 'Adobe Photoshop ' + generation,
+      writerName: 'PhotoSuper test', fileVersion: 1 }
+    const data = new Uint8Array(writePsd({ ...d, imageResources: { versionInfo } }))
+    const index = await largeIndex(byteSource(data))
+    assert.equal(index.versionInfo.readerName, versionInfo.readerName)
+    const plane = bytes(pathPlane(mask, area, index))
+    if (generation === 'CS6') {
+      assert.deepEqual(plane, modern)
+      continue
+    }
+    assert.ok(plane.every((v) => v % 3 === 0))
+    const top = [3, 78, 144, 204, 231, 255, 231, 204, 144, 78, 3]
+    assert.deepEqual(plane.slice(749, 760), top)
+    assert.deepEqual(bytes(pathPlane(mask, { x: 29, y: 9, w: 11, h: 1 }, index)), top)
+  }
+  assert.deepEqual(mask, original)
+})
 
 test('edge coverage matches the full 8-bit planes after a Photoshop path redraw', () => {
   // Alpha only, no color management. Reference planes are Photoshop 27.4's

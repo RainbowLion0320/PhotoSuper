@@ -64,6 +64,7 @@ const fields = new Set([
   'vectorFill',
   'vectorMask',
   'vectorStroke',
+  'vectorAlignment',
   'vectorOrigin',
   'adjustment',
   'effects',
@@ -453,6 +454,7 @@ function rewriteTags(original, old, fresh, next, changes, entry) {
   if (changes.has('vectorOrigin')) replaceFamily(['vogk'])
   if (changes.has('vectorFill')) replaceFamily(['vscg', 'SoCo', 'GdFl', 'PtFl'])
   if (changes.has('vectorStroke')) replaceFamily(['vstk'])
+  if (changes.has('vectorAlignment')) replaceFamily(['sn2P'])
   if (changes.has('effects')) replaceFamily(['lrFX', 'lfx2', 'lmfx', 'lfxs'])
   if (changes.has('name')) replace('luni')
   if (changes.has('fillOpacity')) replace('iOpa')

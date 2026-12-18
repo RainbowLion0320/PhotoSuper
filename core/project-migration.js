@@ -9,6 +9,7 @@ import { assetById } from './linked-data.js'
 import { embedPlacement, embedSource } from './packed-project.js'
 import { linkTargets, matchProjectLinks, linkOperations } from './link-package.js'
 import { compareCanvases } from './difference.js'
+import { previewState, rebuildIssue, restorableText, missingTextPixels, textPlacement } from './preview-source.js'
 import { deformationMesh } from './deformation.js'
 import { sourceComp } from './layer-comps.js'
 import { typeChanges, readFontPreset } from './type-search.js'
@@ -230,8 +231,61 @@ async function remap(doc, preset, record, settings) {
   record.afterFonts = usedFonts(doc)
 }
 
+// Keep the incoming diagnosis even if a font replacement later marks
+// the document for recomposition. Only explicit copy requests rebuild.
+function planPreview(d, record, settings) {
+  const state = previewState(d)
+  if (state) record.previewIssue = state
+  const choice = settings.rebuildPreviews
+  if (!choice) {
+    if (state) record.warnings.push('原稿预览可能不完整，建议核对图层后重建。')
+    return
+  }
+  const blocked = rebuildIssue(d)
+  if (blocked) {
+    if (choice === 'all') record.warnings.push('未重建预览。' + blocked)
+    return
+  }
+  const absent = flatten(d.layers).filter(missingTextPixels).length
+  if (choice === 'flagged' && !state && !(absent && settings.restoreText)) return
+  if (absent && !settings.restoreText) {
+    record.warnings.push('文字图层缺少画面，未重建预览。可开启「补绘缺失文字」后再试。')
+    return
+  }
+  if (absent > restorableText(d).length) {
+    record.warnings.push('有缺失画面的文字受保护，未重建此页预览。')
+    return
+  }
+  return { original: state === 'missing' ? undefined : d.composite, state: state || 'requested' }
+}
+
+function verifyPreview(d, reopened, plan, record) {
+  check(reopened.composite && !reopened.compositeIncomplete && reopened.versionInfo?.hasRealMergedData !== false,
+    '副本未能写入完整预览')
+  const result = renderDocument(d)
+  const readback = compareCanvases(result, reopened.composite)
+  const change = plan.original && compareCanvases(plan.original, result)
+  record.previewRepair = { state: plan.state, restoredText: plan.restoredText, ...(change && { change }), readback }
+  if (plan.restoredText) {
+    const { moved, clipped, outside } = plan.placement
+    const layers = flatten(d.layers)
+    if (layers.some(l => l.text?.implicitSize)) record.warnings.push('缺省字号按 12 磅和文档分辨率排版。')
+    if (layers.some(l => l.text?.implicitFont)) record.warnings.push('原稿有文字未指定字体，重排时可能更换字形。')
+    record.previewRepair.placement = plan.placement
+    record.warnings.push('已补绘 ' + plan.restoredText + ' 个文字层。' +
+      (moved ? moved + ' 个文字层已适配画布。' : '保留原位置。') +
+      (outside ? outside + ' 个文字层完全在画布外，可选择「移入画布」。'
+        : clipped ? clipped + ' 个文字层仍有字超出画布，可选择「移入画布」。' : '请核对字体和基线。'))
+  }
+  if (change?.affected)
+    record.warnings.push('副本预览有 ' + change.affected + ' 个像素变化超过 2 级，请核对画面。')
+  if (readback.affected)
+    record.warnings.push('重开后的预览与重绘结果最大相差 ' + readback.max + ' 级。')
+}
+
 async function migratePage(d, record, settings) {
   const { assets, preset, previews, signal } = settings
+  const preview = planPreview(d, record, settings)
   if (d.workingProfile) record.workingProfile = d.workingProfile.name
   const risks = photoshopRisks(d)
   if (risks.length) {
@@ -247,19 +301,38 @@ async function migratePage(d, record, settings) {
     layers: flatten(d.layers).length,
   })
   if (!d.compatibility.editable) {
-    check(!settings.protectAdjustments || !d.missingLayers, '未能完整读取图层，无法安全保护调整层')
+    check(!settings.protectAdjustments || !d.missingLayers, '未能完整读取图层，无法安全保护调整层和渐变')
     record.warnings.push('只读文稿，未执行字体和外链修改')
     record.linked = linkTargets(d).length
     record.embedded = record.typeLayers = 0
   } else {
     await embed(d, assets, record, settings)
     await remap(d, preset, record, settings)
+    if (preview) {
+      cancelled(signal)
+      const text = settings.restoreText ? restorableText(d) : []
+      preview.restoredText = text.length
+      if (text.length && settings.checkFonts) {
+        const fonts = await settings.checkFonts(characterUsage(text))
+        cancelled(signal)
+        for (const [name, match] of fonts) {
+          if (match.status === 'missing' || match.missing)
+            record.warnings.push(name + (match.missing ? ' 缺少部分字符' : ' 未安装') +
+              '，补绘使用替代字形。原字体名保留。')
+          else if (match.status === 'unchecked' || match.unbound)
+            record.warnings.push('请核对补绘文字的本机字体 ' + name)
+        }
+      }
+      applyOperation(d, { op: 'rebuildComposite', restoreText: text.length ? settings.restoreText : false })
+      if (text.length) preview.placement = textPlacement(text, d)
+    }
   }
   cancelled(signal)
   const repairPaths = !!(d.pathOriginGaps || d.lineOriginGaps || d.polygonOriginGaps) && d.compatibility.editable
   const repairFilters = !!d.filterRepairs && d.compatibility.editable
   let bytes = saveDocument(d, { repairPaths, repairFilters })
   let reopened = verifySaved(d, bytes)
+  if (preview) verifyPreview(d, reopened, preview, record)
   if (repairPaths && d.lineOriginGaps) {
     check(!reopened.lineOriginGaps, '未能补齐直线形状的范围或箭头开关')
     record.warnings.push('已补齐 ' + d.lineOriginGaps + ' 处直线形状的范围或箭头开关')
@@ -276,7 +349,7 @@ async function migratePage(d, record, settings) {
     check(!reopened.filterRepairs, '未能修复智能滤镜的输入缓存')
     record.warnings.push('已修复智能滤镜输入缓存' + (d.filterRepairs.recompose ? '及无效的 HDR 合成图' : ''))
   }
-  if (!record.typeLayers && d.original && !d.tiff && !d.pdf && !d.filterRepairs?.recompose) {
+  if (!preview && !record.typeLayers && d.original && !d.tiff && !d.pdf && !d.filterRepairs?.recompose) {
     const old = scanPSD(d.original),
       fresh = scanPSD(bytes)
     check(
@@ -310,14 +383,14 @@ async function migratePage(d, record, settings) {
   check(reopened.psb === d.psb, '迁移后的文档版本发生变化')
   if (delivery) {
     cancelled(signal)
-    check(!photoshopRisks(reopened).length, '兼容副本还含有未保护的调整层')
+    check(!photoshopRisks(reopened).length, '兼容副本还含有未保护的图层')
     const { photoshop, ...protection } = protectedReport(migrated, reopened, delivery.report)
     check(
       photoshop.length === risks.length &&
         photoshop.every(
           (item, i) => item.id === risks[i].id && item.kind === risks[i].kind && item.code === risks[i].code,
         ),
-      '保护的调整层与预检清单不符',
+      '保护的图层与预检清单不符',
     )
     record.protection = protection
     const { changed, max, alphaMax } = protection.display
@@ -325,14 +398,15 @@ async function migratePage(d, record, settings) {
       record.warnings.push('兼容副本与迁移稿的屏幕预览有差异，最大色阶差 ' + max + '，透明度差 ' + alphaMax)
   }
   record.check = 'reopened'
-  record.unchanged = !d.tiff && !d.pdf && !record.attachment && bytes === d.original
+  record.unchanged = !d.tiff && !d.pdf && !record.attachment &&
+    (bytes === d.original || (!!preview && !!d.original && identical(bytes, d.original)))
   return { psb: d.psb, size: bytes.length, produce: (push) => push(bytes) }
 }
 
 async function largeCopy(
   source,
   record,
-  { previews, signal, preset, assets, protectAdjustments, workingProfile },
+  { previews, signal, preset, assets, protectAdjustments, workingProfile, rebuildPreviews },
 ) {
   const index = await largeIndex(source, signal)
   const { format, width, height, mode, depth, layerCount, ambiguous, composite } = largeInfo(index, 0, 0)
@@ -349,7 +423,8 @@ async function largeCopy(
   record.warnings.push(
     '大文档仅按分区检查结构，未整图重开' + (preset || assets?.length ? '，未替换字体和外链' : ''),
   )
-  check(!protectAdjustments, '分区检查无法确认全部调整层，已跳过此大文档，请单独处理')
+  if (rebuildPreviews) record.warnings.push('分区读取的文稿保留原预览。')
+  check(!protectAdjustments, '分区检查无法确认全部调整层和渐变，已跳过此大文档，请单独处理')
   if (workingProfile && mode === 'CMYK') record.warnings.push('分区检查未使用临时 CMYK 工作空间')
   let output = source
   if (previews) {
@@ -391,9 +466,14 @@ export async function migrateProjects(files, settings = {}, hooks = {}) {
   check(files.length, '请先选择要迁移的文稿')
   if (settings.preset) readFontPreset(settings.preset)
   check(settings.previews == null || typeof settings.previews === 'boolean', '缩略图选项无效')
+  check(settings.rebuildPreviews == null || ['flagged', 'all'].includes(settings.rebuildPreviews),
+    '请选择仅重建异常预览或全部重建')
+  check(settings.restoreText == null || typeof settings.restoreText === 'boolean' || settings.restoreText === 'fit',
+    '文字补绘选项无效')
+  check(!settings.restoreText || settings.rebuildPreviews, '请先选择重建预览的范围，再补绘缺失文字')
   check(
     settings.protectAdjustments == null || typeof settings.protectAdjustments === 'boolean',
-    '调整层保护选项无效',
+    '图层保护选项无效',
   )
   const { workingProfile } = settings
   if (workingProfile) checkWorkingProfile({ mode: 'CMYK' }, workingProfile)
@@ -504,6 +584,11 @@ export async function migrateProjects(files, settings = {}, hooks = {}) {
     thumbnails: rows.filter((r) => r.thumbnail && r.output).length,
   }
   const atRisk = rows.reduce((n, row) => n + (row.photoshop?.length || 0), 0)
+  if (settings.rebuildPreviews) {
+    const repairs = rows.filter((r) => r.output && r.previewRepair)
+    summary.rebuiltPreviews = repairs.length
+    summary.restoredText = repairs.reduce((n, row) => n + row.previewRepair.restoredText, 0)
+  }
   if (atRisk || settings.protectAdjustments) {
     summary.atRisk = atRisk
     summary.protectedAdjustments = rows.reduce(

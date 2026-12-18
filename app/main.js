@@ -10,7 +10,7 @@ import {
 } from './layer-tools.js'
 import { lookupPanel } from './lut-panel.js'
 import { compatibilityFor, canSaveAppearance } from '../core/adjustment-risk.js'
-import { previewState, rebuildIssue } from '../core/preview-source.js'
+import { needsPreviewCheck, previewNotice, previewState, rebuildIssue, restorableText } from '../core/preview-source.js'
 import { textSaveWarnings } from '../core/text-document.js'
 import { exportLookup } from './lut-export.js'
 import { lightPath, openLightFile, lightExport } from './light-panel.js'
@@ -425,8 +425,9 @@ function newTab(doc, name, selected, step = '打开文档', unsaved = false) {
   if (doc.original) documentFonts(doc).catch(() => {})
   center(t)
   activate(t)
-  if (previewState(doc) === 'solid')
-    toast('当前预览是纯色。点右下角「查看图层画面」对比。')
+  const notice = previewNotice[previewState(doc)]
+  if (notice)
+    toast(notice + '点右下角「查看图层画面」对比。')
   else if (compatibilityFor(doc).warnings.length)
     toast(doc.compatibility.editable ? '含高级 PSD 数据，点右下角查看兼容性' : '只读预览，点右下角查看详情')
   return t
@@ -592,7 +593,7 @@ function headers() {
   const action = $('#previewAction')
   const state = previewState(tab.doc)
   const copy = state === 'rebuilt' && changed(tab)
-  action.hidden = !copy && state !== 'solid' && state !== 'missing'
+  action.hidden = !copy && !needsPreviewCheck(state)
   if (action.hidden) delete action.dataset.action
   else {
     action.dataset.action = copy ? 'saveCopy' : 'rebuildComposite'
@@ -2128,13 +2129,14 @@ function cmd(key) {
     case 'rebuildComposite': {
       const issue = rebuildIssue(d)
       check(!issue, issue)
-      if (!d.original || d.rebuiltComposite || (d.recompose === true && previewState(d) !== 'missing'))
+      if (!d.original || ((d.rebuiltComposite || (d.recompose === true && previewState(d) !== 'missing')) &&
+          !restorableText(d).length))
         return toast('当前画面已按图层显示。')
       return proofPanel({
         doc: d, name: tab.name, tabs, download,
-        useLayers: () => safe(() => {
+        useLayers: (restoreText) => safe(() => {
           check(tab.doc === d, '文档已变化，请重新对比。')
-          apply({ op: 'rebuildComposite' }, '按图层重建预览', tab.selected)
+          apply({ op: 'rebuildComposite', restoreText }, restoreText ? '恢复文字并重建预览' : '按图层重建预览', tab.selected)
           toast('预览已更新。请另存副本以保留原稿。')
         }),
       })

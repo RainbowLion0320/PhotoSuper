@@ -2,6 +2,10 @@
 
 Windows 实机与合成稿的可重复步骤见[原生迁移复验](migration.md#原生迁移复验)和[Photoshop 双向检查](windows-photoshop.md)。大文档的持续编辑可运行 `tests/browser.regions.js`，使用 `tests/large-fixture.js` 生成的 panorama.psb。随后运行 `python tests/check-regions.py`，检查图层和合成图所有 36,642 行、重叠顺序、智能对象内部图层。
 
+## 重绘与预览修复
+
+[0.1.4 逐项记录](psd-compatibility.md)列出样本范围、原预览的差异和批量复测命令。保存后还需检查图层数据，合成图一致无法证明文字、蒙版和形状可继续编辑。回归测试分别覆盖正常合成、去掉形状缓存、预览修复和独立读回。实机只使用可重新生成的测试稿。
+
 ## 批量迁移
 
 运行 `node tests/migration-batch-fixture.js` 后，在开发服务器运行 `tests/browser.project-migrate.js`，再用 `python tests/check-project-migrate.py output/playwright/migrate/browser.zip --fixture output/playwright/migrate` 检查 7 份副本、35 个图层、21 个智能对象实例及字体范围。验证还包含同名同大小素材、目录消歧、重复引用、故意损坏的文稿和 PDF 附加 PSB。Windows 冒烟测试对同一套原稿与多分块传输另行执行。大文件可在命令行迁移 `tests/check-huge.py` 的 wide.psb，加 `--previews` 并包含一份小稿，使用 `check-project-migrate.py` 的 `--large 原件.psb --receipt 输出回执.json` 分块比对。

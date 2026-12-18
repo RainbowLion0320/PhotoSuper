@@ -7,7 +7,7 @@ import { shapeInks } from './shape-inks.js'
 import { paintColor } from './color.js'
 import { strokePaint } from './stroke-paint.js'
 import { blendNames } from '../core/blend.js'
-import { dashControls, dashPreview, parseDashes } from './stroke-panel.js'
+import { convertDashes, dashControls, dashPreview, parseDashes } from './stroke-panel.js'
 import { options, escape } from './ui.js'
 import { floating, livePreview, live } from './adjust.js'
 import { icon } from './icons.js'
@@ -64,7 +64,8 @@ function controls(v) {
     .join('')}</div>`
       : ''
   return `<section data-area="frame"><div class="vectorGrid">${first}${size}${poly}</div>${corners}${body}
-    <div class="note">坐标与尺寸使用文档像素。按 A 可在画布上调整路径锚点。</div></section>`
+    ${tick('alignPixels', '对齐像素', v.alignPixels)}
+    <div class="note">对齐只影响绘制效果。按 A 可在画布上调整原始锚点。</div></section>`
 }
 function maskSettings(v) {
   const components = v.paths || []
@@ -223,11 +224,13 @@ export function shapePanel({
       </div>
       ${tick('strokePatternLinked', '与图层链接', v.strokePatternLinked !== false)}
     </div>
-    ${choose('strokeMode', '混合模式', blendNames, v.strokeMode || 'normal')}
+    ${choose('strokeMode', '描边模式', blendNames, v.strokeMode || 'normal')}
+    <div class="note">Photoshop 保留这个选项，描边仍独立绘制。要与下方图层混合，请调整图层混合模式。</div>
     ${dashControls}
+    ${choose('dashUnit', '虚线单位', { pixels: '固定像素', width: '线宽倍数' }, v.dashUnit || 'pixels')}
     <label>虚线序列<input type="text" name="dashes" placeholder="实线，或输入 8 4" value="${escape(v.dashes?.join(' '))}"></label>
-    ${number('dashOffset', '虚线偏移', v.dashOffset ?? 0, -4096, 4096)}
-    <div class="note">虚线长度和间隔交替输入，以空格分隔。开放路径使用居中描边。</div>
+    ${number('dashOffset', '虚线偏移 px', v.dashOffset ?? 0, -4096, 4096)}
+    <div class="note">线段长度与间隔用空格分开。选“线宽倍数”后，两者会随描边宽度变化。偏移始终按像素计算。</div>
    </section>`
   const op = () => {
     const invalid = Array.from(box.querySelectorAll('[data-shape-ink] input')).find(
@@ -489,8 +492,14 @@ export function shapePanel({
     if (k.startsWith('radius')) {
       if (named('together').checked) for (let i = 0; i < 4; i++) named('radius' + i).value = el.value
       changes.radius = [0, 1, 2, 3].map((i) => +get('radius' + i))
-    } else if (k === 'dashes') changes.dashes = parseDashes(el.value)
-    else if (['density', 'strokeOpacity', 'ratio'].includes(k)) changes[k] = +el.value / 100
+    } else if (k === 'dashes' || k === 'dashUnit') {
+      const values = parseDashes(get('dashes'))
+      changes.dashUnit = get('dashUnit')
+      if (k === 'dashUnit' && values.every(Number.isFinite)) {
+        named('dashes').value = convertDashes(values, +get('strokeWidth'), changes.dashUnit).join(' ')
+      }
+      changes.dashes = parseDashes(get('dashes'))
+    } else if (['density', 'strokeOpacity', 'ratio'].includes(k)) changes[k] = +el.value / 100
     else changes[k] = el.type === 'checkbox' ? el.checked : el.type === 'number' ? +el.value : el.value
     if (section === 'stroke') updateDashes()
     changed()

@@ -1,7 +1,7 @@
 import { check } from './surface.js'
 import { cubic, moveOrigins, segmentPoints, transformPaths, validatePaths } from './paths.js'
 import { project, inverseMatrix } from './projective.js'
-import { paintBounds } from './fills.js'
+import { gradientPaintBounds } from './fills.js'
 import { patternOrigin, fixedPattern } from './pattern-origin.js'
 import { asAffine, projectPoints } from './geometry-plan.js'
 import { translatedBy } from './transform-plane.js'
@@ -121,7 +121,7 @@ export function scaleEffects(effects, s) {
 }
 function fillBounds(doc, layer, paint) {
   if (paint.type === 'pattern') return { ...patternOrigin(layer, paint), w: 0, h: 0 }
-  return paint.align === false ? { x: 0, y: 0, w: doc.width, h: doc.height } : paintBounds(layer, doc)
+  return paint.align === false ? { x: 0, y: 0, w: doc.width, h: doc.height } : gradientPaintBounds(layer, doc)
 }
 const near = (a, b) => Math.abs(a - b) < 1e-7
 function movePaint(paint, old, src, d, l, m) {

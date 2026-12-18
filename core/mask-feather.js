@@ -55,8 +55,13 @@ function boxes(radius) {
   }
   return widths
 }
-export function featherKernel(radius) {
+export function featherKernel(radius, vectorReader) {
   if (!Number.isFinite(radius) || radius <= 0) return { reach: 0 }
+  // CC 2017's two-pixel vector feather has a sixth nonzero tap.
+  // Its edge ramp (1, 4, 12, 29, 60, 104) differs from both CS5
+  // and current Photoshop. Pixel masks retain the ordinary kernel.
+  if (radius === 2 && vectorReader === 'Adobe Photoshop CC 2017')
+    return { taps: [44, 31, 17, 8, 3, 1], reach: 6 }
   if (radius <= 2) {
     const taps = small(radius)
     return { taps, reach: taps.length }
@@ -64,9 +69,9 @@ export function featherKernel(radius) {
   const widths = boxes(radius)
   return { widths, reach: widths.reduce((a, b) => a + b, 0) }
 }
-export const featherReach = (radius) => featherKernel(radius).reach
+export const featherReach = (radius, vectorReader) => featherKernel(radius, vectorReader).reach
 
-export function convolveMask(a, b, w, h, taps) {
+export function convolveMask(a, b, w, h, taps, byte = false) {
   const m = taps.length
   const center = 256 - 2 * taps.reduce((x, y) => x + y, 0)
   // Only interior samples survive the final crop. All edge pixels
@@ -75,12 +80,12 @@ export function convolveMask(a, b, w, h, taps) {
     for (let i = y * w + m, end = (y + 1) * w - m; i < end; i++) {
       let v = a[i] * center
       for (let j = 1; j <= m; j++) v += (a[i - j] + a[i + j]) * taps[j - 1]
-      b[i] = v / 256
+      b[i] = byte ? Math.round(v / 256) : v / 256
     }
   }
   for (let i = m * w; i < (h - m) * w; i++) {
     let v = b[i] * center
     for (let j = 1; j <= m; j++) v += (b[i - j * w] + b[i + j * w]) * taps[j - 1]
-    a[i] = v / 256
+    a[i] = byte ? Math.round(v / 256) : v / 256
   }
 }

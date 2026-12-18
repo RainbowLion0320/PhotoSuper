@@ -672,21 +672,23 @@ export async function execute(command, params, workspace) {
     return { result: { inputSha256, format, id: params.id, ...file } }
   }
   if (command === 'compare') {
+    if (params.against && params.redrawShapes)
+      fail('INVALID_ARGUMENT', 'Compare shape redraws on a single input. Omit against.')
     let other, otherSha256
     if (params.against) {
       const source = workspace.read(params.against, sources)
       otherSha256 = sha256(source)
       other = isLayered(params.against) ? openDocument(source) : await imageFile(source, params.against)
     }
-    const kind = other ? 'compare' : 'layers'
-    const { difference, metrics, structure } = compareDocument(doc, {
+    const kind = other ? 'compare' : params.redrawShapes ? 'shapes' : 'layers'
+    const { difference, metrics, structure, shapes } = compareDocument(doc, {
       kind,
       other,
       gain: params.gain,
       tolerance: params.tolerance,
       difference: !!(params.output || workspace.root),
     })
-    const result = { inputSha256, otherSha256, kind, metrics, structure, gain: params.gain ?? 4 }
+    const result = { inputSha256, otherSha256, kind, metrics, structure, shapes, gain: params.gain ?? 4 }
     if (!difference) return { result }
     const bytes = exportImage(difference, params.output).bytes
     if (!params.output) return { result, preview: bytes }

@@ -1,5 +1,42 @@
 import { appendTurn } from './offset-curve.js'
 
+// A solid inset on a convex polygon is rasterized between the original
+// contour and the intersections of the shifted sides. Clipping strips
+// after snapping their endpoints to the subpixel grid changes whole
+// diagonal edges. Keep the general winding algorithm for a collapsed
+// side, a curve, a concave corner or a path that winds more than once.
+export function polygonInset(path, radius) {
+  const n = path.knots?.length
+  if (path.open || !n || n < 3 || n > 4096) return
+  const sides = []
+  for (let i = 0; i < n; i++) {
+    const [a, b, x, y, c, d] = path.knots[i].points
+    if (a !== x || b !== y || c !== x || d !== y) return
+    const [, , u, v] = path.knots[(i + 1) % n].points
+    const width = Math.hypot(u - x, v - y)
+    if (width < 1e-7) return
+    sides.push({ x, y, dx: (u - x) / width, dy: (v - y) / width })
+  }
+  const coords = []
+  let turn = 0
+  for (let i = 0; i < n; i++) {
+    const a = sides.at(i - 1), b = sides[i]
+    const cross = a.dx * b.dy - a.dy * b.dx
+    const dot = a.dx * b.dx + a.dy * b.dy
+    if (Math.abs(cross) < 1e-8 || turn * cross < 0 || 1 + dot < 1e-8) return
+    turn += Math.atan2(cross, dot)
+    const k = Math.sign(cross) * radius / (1 + dot)
+    coords.push(b.x - k * (a.dy + b.dy), b.y + k * (a.dx + b.dx))
+  }
+  if (Math.abs(turn) > 3 * Math.PI) return
+  for (let i = 0; i < n; i++) {
+    const k = 2 * ((i + 1) % n)
+    const x = coords[k] - coords[2 * i], y = coords[k + 1] - coords[2 * i + 1]
+    if (x * sides[i].dx + y * sides[i].dy <= 1e-7) return
+  }
+  return { coords }
+}
+
 // Smooth quarter turns can be stroked directly as cubics. A polygonal
 // expansion loses the native flattening phase, especially at small radii.
 // Infer these turns from the current handles, not the live shape metadata:
@@ -120,6 +157,16 @@ function roundTurns(path, axialOnly = false) {
 // radius of curvature may dip below that of the corresponding ellipse.
 export function smoothInset(path, width) {
   return roundTurns(path, true)?.every(({ a, h }) => width * Math.max(a, h) < 0.95 * Math.min(a, h) ** 2)
+}
+
+// A single inset may reverse direction at the end of a smooth turn,
+// provided the stroke does not reach the opposite side of the shape.
+export function foldingInset(path, width) {
+  const turns = roundTurns(path, true)
+  if (!turns) return false
+  const x = turns.flatMap((t) => [t.x, t.r]),
+    y = turns.flatMap((t) => [t.y, t.b])
+  return Math.min(Math.max(...x) - Math.min(...x), Math.max(...y) - Math.min(...y)) > 2 * width
 }
 
 export function roundOffset(path, d, center) {

@@ -37,6 +37,11 @@ export function parseDashes(text) {
     : []
 }
 
+export function convertDashes(values, width, unit) {
+  if (!(width > 0)) return values
+  return values.map(n => +(unit === 'width' ? n / width : n * width).toFixed(8))
+}
+
 export function dashPreview(box, open) {
   const field = (name) => box.querySelector('[name="' + name + '"]')
   const input = field('dashes')
@@ -47,31 +52,36 @@ export function dashPreview(box, open) {
   const display = (value) => String(+value.toFixed(4))
   for (const button of choices)
     button.onclick = () => {
-      const [, values, tip] = preset(+button.dataset.dashPreset, field('strokeWidth').value)
+      const width = +field('strokeWidth').value
+      const [, values, tip] = preset(+button.dataset.dashPreset, width)
       if (values.length) {
         field('cap').value = tip
         field('cap').dispatchEvent(new Event('input', { bubbles: true }))
       }
-      input.value = values.join(' ')
+      const unit = field('dashUnit').value
+      input.value = (unit === 'width' ? convertDashes(values, width, unit) : values).join(' ')
       input.dispatchEvent(new Event('input', { bubbles: true }))
     }
   function refresh() {
     const cap = field('cap').value
     const values = parseDashes(input.value)
+    const width = +field('strokeWidth').value
+    const relative = field('dashUnit').value === 'width'
+    const factor = relative ? width : 1
     const { pattern, period, changed, warning, error } = dashAppearance(
       values,
       cap,
       open || field('position').value === 'center',
+      factor,
     )
     const enabled = field('strokeEnabled').checked
-    const width = +field('strokeWidth').value
     const offset = +field('dashOffset').value
     for (const button of choices) {
       const [, sizes, tip] = preset(+button.dataset.dashPreset, width)
       const match =
         (!sizes.length || cap === tip) &&
         sizes.length === values.length &&
-        sizes.every((n, i) => n === values[i])
+        sizes.every((n, i) => Math.abs(n - values[i] * factor) <= 0.00003)
       button.setAttribute('aria-pressed', String(match))
     }
     input.setAttribute('aria-invalid', String(!!error))
@@ -87,7 +97,7 @@ export function dashPreview(box, open) {
     sample.setAttribute('stroke-dasharray', pattern.map((n) => n * scale).join(' ') || 'none')
     sample.setAttribute('stroke-dashoffset', String(offset * scale))
     const summary = period ? '每 ' + display(period) + ' px 重复' : '实线'
-    const detail = changed && period ? '实际绘制 ' + pattern.map(display).join(' ') + ' px' : ''
+    const detail = (changed || relative) && period ? '实际绘制 ' + pattern.map(display).join(' ') + ' px' : ''
     status.textContent = [enabled && width > 0 ? summary : '描边已关闭', detail, warning]
       .filter(Boolean)
       .join(' · ')

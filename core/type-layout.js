@@ -533,7 +533,7 @@ export function positionedText(t) {
 function typeOverhang(t) {
   return t.orientation === 'vertical' ? 0 : Math.max(1, (t.style?.fontSize || 24) * 0.12)
 }
-export function renderType(t, original, doc) {
+export function renderType(t, original, doc, maxPixels = Infinity) {
   const measure = surface(1, 1).getContext('2d')
   const { words, overset, base, baselines, metrics } = shape(measure, t)
   if (base) t = { ...t, warp: { ...t.warp, bounds: boundsUnits(base, 'Pixels') } }
@@ -543,6 +543,7 @@ export function renderType(t, original, doc) {
     top = Math.floor(b.t) - 2
   const width = Math.max(1, Math.ceil(b.r) + 2 - left),
     height = Math.max(1, Math.ceil(b.b) + 2 - top)
+  check(width * height <= maxPixels, '文字重绘超出画布上限，请分层编辑文字。')
   const canvas = surface(width, height)
   const extents = width > 768 || height > 256 ? words.map((w) => localBounds([w], t.transform)) : null
   paintType(canvas, words, t, (g, tile, neutral) => {
@@ -611,11 +612,11 @@ export function renderType(t, original, doc) {
   if (original) retainTypeInk(original, rendered, baselines)
   return rendered
 }
-export function textPixels(o, source, { units, layer, doc } = {}) {
+export function textPixels(o, source, { units, layer, doc, maxPixels } = {}) {
   const reuse = layer && Object.keys(o).every((key) => ['op', 'id', 'text'].includes(key))
   const model = fitParagraph(textModel(source, o, units), o.fitBox, paragraphMetrics)
   const anchored = anchorPath(model)
-  const result = renderType(anchored, reuse ? layer : null, doc)
+  const result = renderType(anchored, reuse ? layer : null, doc, maxPixels)
   if (model !== anchored || o.fitBox === 'height') result.frameChanged = true
   return result
 }

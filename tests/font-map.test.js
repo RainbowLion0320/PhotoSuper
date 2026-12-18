@@ -205,6 +205,7 @@ test('font matching keeps metadata only, respects actual weights and skips unkno
   try {
     bindPreviewFont('Custom', 'Alias', { weight: 350, italic: true })
     assert.match(fontCSS('Custom', 22), /^italic 350 22px "Alias"/)
+    assert.match(fontCSS('MyriadPro-Regular', 48), /"Myriad Pro", "MyriadPro-Regular", "Arial", sans-serif$/)
   } finally {
     bindPreviewFont('Custom', null)
   }

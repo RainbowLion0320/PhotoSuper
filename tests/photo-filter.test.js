@@ -134,6 +134,46 @@ test('degenerate ICC primaries fall back without a non-finite transform', () => 
   makeColorTransform(photo('#ffe284'), { mode: 'RGB', depth: 16, profile: bad })(out, 0.2, 0.6, 0.87)
   assert.ok(out.every(Number.isFinite))
 })
+test('8-bit Photo Filter respects native ICC primaries and the document generation on cache reuse', () => {
+  // Simulate a legacy sRGB matrix without distributing the system ICC.
+  const src = profileOf('srgb')
+  const profile = { ...src, bytes: src.bytes.slice() }
+  const tags = profileTags(profile.bytes)
+  const columns = [[28578, 14581, 912], [25241, 46981, 6362], [9376, 3972, 46799]]
+  for (const [i, xyz] of columns.entries()) {
+    const b = tags.get('rgb'[i] + 'XYZ')
+    const view = new DataView(b.buffer, b.byteOffset, b.length)
+    xyz.forEach((n, j) => view.setInt32(8 + j * 4, n))
+  }
+  const a = {
+    type: kind,
+    color: { l: 0.6706, a: 32 / 127, b: 120 / 127 },
+    density: 0.25,
+    preserveLuminosity: true,
+  }
+  // Inputs, CC 2017 composites and Photoshop 27.4 synthetic RGB swatches.
+  const rows = [
+    [[92, 61, 29], [94, 61, 30], [94, 60, 29]],
+    [[194, 109, 20], [195, 109, 21], [195, 109, 21]],
+    [[195, 133, 20], [198, 132, 18], [198, 132, 19]],
+    [[225, 170, 23], [229, 169, 17], [229, 169, 17]],
+    [[234, 100, 21], [235, 100, 24], [234, 100, 23]],
+    [[237, 172, 23], [241, 171, 17], [241, 171, 18]],
+    [[57, 53, 34], [59, 52, 32], [60, 52, 33]],
+    [[198, 149, 18], [201, 147, 14], [202, 148, 14]],
+    [[214, 168, 40], [218, 167, 41], [218, 167, 40]],
+  ]
+  const doc = { mode: 'RGB', depth: 8, profile }
+  for (const readerName of ['Adobe Photoshop CC 2017', 'Adobe Photoshop 2026', undefined, 'Adobe Photoshop CC 2017']) {
+    doc.versionInfo = { readerName }
+    const fn = makeColorTransform(a, doc)
+    for (const [input, old, current] of rows) {
+      const out = []
+      fn(out, ...input.map((v) => v / 255))
+      assert.deepEqual(out.map((v) => Math.round(v * 255)), readerName?.endsWith('2017') ? old : current)
+    }
+  }
+})
 test(
   'byte press dye uses the word separation before byte luminosity clipping',
   { skip: !existsSync(localCMYK) },

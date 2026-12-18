@@ -2,8 +2,9 @@
 // the measured path, but its controls must follow the original tangents.
 // Never bake the temporary outline into the editable vector mask.
 import { appendCubic, appendOffset } from './offset-curve.js'
+import { cuspTimes, cuspPoint } from './folded-dash.js'
 
-function endpoint(edge, start, curve) {
+export function dashEndpoint(edge, start, curve) {
   const { from, to, left, right, s } = edge
   const f = start ? left : right
   let x = start ? s.x : s.u
@@ -57,26 +58,78 @@ function appendRim(chain, a, b, l, k) {
   return appendCubic(chain, prev, b, 0, 0)
 }
 
-export function insetMark(run, radius) {
+function inset(p, d) {
+  return { ...p, x: p.x - p.dy * d, y: p.y + p.dx * d }
+}
+
+function extend(chain, part) {
+  if (!chain.length) chain.push(part[0])
+  else chain.at(-1).splice(4, 2, part[0][4], part[0][5])
+  for (let i = 1; i < part.length; i++) chain.push(part[i])
+}
+
+// Build each continuous piece in traversal order. A reverse offset
+// can overlap the other pieces with opposite winding, so its silhouette
+// is a union, not a hole in an adjoining straight dash.
+export function insetMark(run, radius, canFold) {
+  const result = []
   const outer = [],
     inner = []
+  let previous
+  function close() {
+    if (!outer.length) return
+    for (let i = inner.length - 1; i >= 0; i--) {
+      const [a, b, x, y, c, d] = inner[i]
+      outer.push([c, d, x, y, a, b])
+    }
+    result.push({ folded: previous, knots: outer.map((points) => ({ points })) })
+    outer.length = inner.length = 0
+  }
+  function part(a, b) {
+    const A = inset(a, radius),
+      B = inset(b, radius)
+    const x = B.x - A.x,
+      y = B.y - A.y
+    // A collapsed inner curve consumes distance, but does not insert
+    // another knot. The first fragment sets the cap and has a lower cutoff.
+    const span = Math.abs(b.t - a.t)
+    if (span && Math.hypot(x, y) < (outer.length ? 0.1 : 0.001)) return
+    const fold = x * a.dx + y * a.dy < 0
+    if (fold !== previous) close()
+    previous = fold
+    const l = span * a.speed,
+      k = span * b.speed
+    const outside = [],
+      inside = []
+    if (canFold) appendCubic(outside, a, b, l, k)
+    else appendRim(outside, a, b, l, k)
+    if (!appendOffset(inside, a, b, l, k, radius, fold)) {
+      inside.length = 0
+      appendCubic(inside, A, B, 0, 0)
+    }
+    extend(outer, outside)
+    extend(inner, inside)
+  }
   for (let i = 0; i < run.length; i++) {
     const first = run[i]
     const curve = first.from.curve || first.to.curve
-    if (curve) {
-      while (i + 1 < run.length && (run[i + 1].from.curve || run[i + 1].to.curve) === curve) i++
-    }
-    const a = endpoint(first, true, curve),
-      b = endpoint(run[i], false, curve)
+    if (curve) while (i + 1 < run.length && (run[i + 1].from.curve || run[i + 1].to.curve) === curve) i++
+    const a = dashEndpoint(first, true, curve),
+      b = dashEndpoint(run[i], false, curve)
     if (!a || !b) return
-    const span = Math.abs(b.t - a.t)
-    const l = a.speed * span,
-      k = b.speed * span
-    if (!appendRim(outer, a, b, l, k) || !appendOffset(inner, a, b, l, k, radius)) return
+    let start = a
+    if (canFold && curve) {
+      const cuts = cuspTimes(curve, radius)
+      const direction = b.t > a.t ? 1 : -1
+      for (const t of direction > 0 ? cuts : [...cuts].reverse()) {
+        if (t <= Math.min(a.t, b.t) || t >= Math.max(a.t, b.t)) continue
+        const q = cuspPoint(a, curve, t, direction)
+        part(start, q)
+        start = q
+      }
+    }
+    part(start, b)
   }
-  for (let i = inner.length - 1; i >= 0; i--) {
-    const [a, b, x, y, c, d] = inner[i]
-    outer.push([c, d, x, y, a, b])
-  }
-  return { knots: outer.map((points) => ({ points })) }
+  close()
+  return result
 }

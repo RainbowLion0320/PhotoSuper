@@ -25,6 +25,7 @@ function weight(value, n, d, rising) {
 }
 function ranges(a, bytes) {
   const limit = bytes ? 1530 : 1536
+  const master = gain(a.master?.saturation)
   let table
   for (const [index, key] of hueZones.entries()) {
     const z = a[key]
@@ -42,7 +43,7 @@ function ranges(a, bytes) {
     const rotation = Math.trunc(unit + ((z.hue || 0) * unit) / 60 + 0.5) - unit
     // Photoshop feathers the difference between the adjusted chroma
     // and the master chroma, after quantizing both gains.
-    const amount = Math.round((gain(a.master?.saturation) * (gain(z.saturation) - 256)) / 256)
+    const amount = Math.round((master * (gain(z.saturation) - 256)) / 256)
     const level = Math.trunc((bounded(z.lightness) * 8192) / 100 + 0.5)
     for (let j = 0; j <= span; j++) {
       const i = 3 * ((start + j) % limit)
@@ -51,6 +52,10 @@ function ranges(a, bytes) {
       table[i] += weight(rotation, n, d, j < up)
       table[i + 1] += weight(amount, n, d, j < up)
       table[i + 2] += weight(level, n, d, j < up)
+      // Overlapping families are accumulated in descriptor order. A
+      // later family can bring an already clipped interval back in range.
+      table[i + 1] = Math.max(-master, table[i + 1])
+      table[i + 2] = Math.max(-8192, Math.min(8192, table[i + 2]))
     }
   }
   if (table) table.set(table.subarray(0, 3), limit * 3)

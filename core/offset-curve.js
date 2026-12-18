@@ -6,7 +6,7 @@ function inset(p, d) {
 
 // Find the offset's midpoint in the basis of the two endpoint tangents.
 // The control lengths are fractions of the distances to their crossing.
-function handles(a, b, A, B, l, k, d) {
+function handles(a, b, A, B, l, k, d, reverse) {
   const det = a.dx * b.dy - a.dy * b.dx
   const dot = a.dx * b.dx + a.dy * b.dy
   if (dot < -1e-5) return
@@ -15,7 +15,9 @@ function handles(a, b, A, B, l, k, d) {
     y = B.y - A.y
   const p = (x * b.dy - y * b.dx) / det
   const q = (a.dx * y - a.dy * x) / det
-  if (!(p > 0 && q > 0)) return
+  // Beyond the radius of curvature both offset tangents reverse.
+  // Accept signed controls only when the caller isolated this branch.
+  if (reverse ? !(p < 0 && q < 0) : !(p > 0 && q > 0)) return
   const ax = l * a.dx,
     ay = l * a.dy,
     bx = k * b.dx,
@@ -107,11 +109,11 @@ function follows(a, b, l, k, A, B, p, q, d) {
   return true
 }
 
-export function appendOffset(chain, a, b, l, k, d, depth = 0) {
+export function appendOffset(chain, a, b, l, k, d, reverse = false, depth = 0) {
   const A = inset(a, d),
     B = inset(b, d)
   if (!l && !k) return appendCubic(chain, A, B, 0, 0)
-  const lengths = handles(a, b, A, B, l, k, d)
+  const lengths = handles(a, b, A, B, l, k, d, reverse)
   if (!lengths) return false
   if (follows(a, b, l, k, A, B, ...lengths, d)) return appendCubic(chain, A, B, ...lengths)
   // Bisect the original cubic, not its approximation. The two offsets
@@ -123,8 +125,8 @@ export function appendOffset(chain, a, b, l, k, d, depth = 0) {
   p.dx /= speed
   p.dy /= speed
   return (
-    appendOffset(chain, a, p, l / 2, speed / 2, d, depth + 1) &&
-    appendOffset(chain, p, b, speed / 2, k / 2, d, depth + 1)
+    appendOffset(chain, a, p, l / 2, speed / 2, d, reverse, depth + 1) &&
+    appendOffset(chain, p, b, speed / 2, k / 2, d, reverse, depth + 1)
   )
 }
 

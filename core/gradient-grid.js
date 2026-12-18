@@ -3,6 +3,15 @@
 // Keep the operations in document space: a one-ulp change at a coordinate
 // boundary can move the end of a ramp by an entire pixel.
 const radians = Math.PI / 180
+// The axis projection uses a normalized 16-bit integer divisor. Keep
+// the numerator at full precision, including for the two diamond axes.
+export function gradientDivisor(x, y) {
+  const square = x * x + y * y
+  if (square < 65536) return square
+  const unit = 2 ** (Math.floor(Math.log2(square)) - 15)
+  return Math.floor(square / unit) * unit
+}
+
 export function gradientAxis(fill, bounds, linear) {
   let a = (fill.angle || 0) % 360
   if (Math.abs(a) > 180) a -= Math.sign(a) * 360
@@ -59,4 +68,42 @@ export function angularPhase(dx, dy) {
   if (y > x) q = 1024 - q
   if (dx < 0) q = 2048 - q
   return dy < 0 ? -q & 4095 : q
+}
+
+// Resolve the table index once in document coordinates. Gradient
+// rendering and legacy dither recovery must agree across tile seams.
+export function gradientIndex(fill, bounds, radiusSquared) {
+  const style = fill.style || fill.type
+  const linear = !['radial', 'angle', 'diamond', 'reflected'].includes(style)
+  const { ox, oy, vx, vy } = gradientAxis(fill, bounds, linear)
+  const length2 = style === 'radial' ? vx * vx + vy * vy : gradientDivisor(vx, vy)
+  const angle = style === 'angle' ? angularPhase(vx, vy) : 0
+  // Diamond fills use the larger projection on a pair of perpendicular
+  // integer diagonals. Rounding each endpoint matters for odd lengths.
+  const u = Math.floor((vx - vy) * 0.5),
+    v = Math.ceil((vx + vy) * 0.5)
+  const square = gradientDivisor(u, v)
+  return (x, y) => {
+    const dx = x - ox, dy = y - oy
+    const along = (dx * vx + dy * vy) / length2,
+      across = (dy * vx - dx * vy) / length2
+    let t =
+      style === 'radial'
+        ? radiusSquared ? Math.sqrt((dx * dx + dy * dy) / radiusSquared)
+          : Math.hypot(along, across / (fill.aspectRatio || 1))
+        : style === 'angle'
+          ? ((angularPhase(dx, dy) - angle) & 4095) / 4096
+          : style === 'reflected'
+            ? Math.abs(along)
+            : style === 'diamond'
+              ? square
+                ? Math.max(Math.abs(dx * u + dy * v), Math.abs(dy * u - dx * v)) / square
+                : Math.abs(along) + Math.abs(across)
+              : along
+    // The radius selects the lower table entry, even in a reversed
+    // gradient. Reverse the table index, not the continuous radius.
+    if (style === 'radial') t = Math.floor(t * 4096) / 4096
+    if (fill.reverse) t = 1 - t
+    return Math.round(Math.max(0, Math.min(1, t)) * 4096)
+  }
 }

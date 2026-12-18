@@ -1,11 +1,11 @@
 import { fontRanges } from './type-search.js'
-import { previewState } from './preview-source.js'
+import { missingTextPixels, previewState } from './preview-source.js'
 import { typeOverset } from './type-layout.js'
 import { fontFamily } from './text-style.js'
 import { assetFormat } from './smart.js'
 import { makeColorTransform } from './tone.js'
 import { userMask } from './user-mask.js'
-import { adjustmentRisk, compatibilityFor } from './adjustment-risk.js'
+import { adjustmentRisk, compatibilityFor, gradientRisk } from './adjustment-risk.js'
 import { patternTargets } from './pattern-resample.js'
 import { legacySampling } from './pattern-origin.js'
 
@@ -73,6 +73,9 @@ export function migrationReport(doc, matches = new Map()) {
       const names = fontsOf(l)
       if (l.type === 'text') {
         stats.text++
+        if (l.text?.implicitSize) review('implicitSize', '未指定的字号按 12 磅排版')
+        if (l.text?.implicitFont) review('implicitFont', '有文字未指定字体，重排时请确认本机字形')
+        if (missingTextPixels(l)) review('missingTextPixels', '文字缺少像素。重建预览时可按原位置重绘未锁定的文字，请核对字体与基线。')
         if (typeOverset(l)) review('overset', '本机排版显示有文字溢出，请检查文字框尺寸与字号')
         if (l.text?.textPath?.data?.type === 2 || (l.text?.warp?.style && l.text.warp.style !== 'none'))
           review('typesetting', '检查路径或变形文字的字距与位置')
@@ -111,7 +114,7 @@ export function migrationReport(doc, matches = new Map()) {
         if (p.warp?.style && p.warp.style !== 'none') review('warp', '检查智能对象变形')
       }
       if (l.type === 'adjustment' && !canAdjust(doc, l)) protect('adjustment', '保留原调整参数，无法完整预览')
-      const risk = adjustmentRisk(doc, l)
+      const risk = adjustmentRisk(doc, l) || gradientRisk(l)
       if (risk) protect(risk.code, risk.message)
       if (l.blendMode === 'dissolve') review('dissolve', '溶解颗粒的位置可能不同')
       if (l.effects && !l.effects.disabled) review('effects', '检查图层样式的轮廓、光照和纹理')

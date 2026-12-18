@@ -329,13 +329,16 @@ namespace PhotoSuper
             await WaitForPage("document.querySelector('.typePanel [name=text]')");
             var changed = await Web.ExecuteScriptAsync(@"(() => {
                 const field = document.querySelector('.typePanel [name=text]')
-                if (!field || field.value !== '" + before + @"') return false
+                if (!field || field.value !== '" + before + @"') return {
+                    actual: field?.value, tabs: document.querySelector('#tabs')?.innerText,
+                    editor: !!field, dialog: document.querySelector('dialog[open]')?.className
+                }
                 field.value = '" + after + @"'
                 field.dispatchEvent(new Event('input', { bubbles: true }))
                 document.querySelector('.typePanel [data-commit]').click()
                 return true
             })()");
-            Require(changed == "true", "Unexpected type contents or editor missing");
+            Require(changed == "true", "Expected " + before + " in " + layerName + ", got " + changed);
             await Until(() => Text.StartsWith("●"), "edited type");
         }
 

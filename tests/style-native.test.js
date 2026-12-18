@@ -4,7 +4,20 @@ import { test } from 'node:test'
 import { createDocument, applyOperation, renderDocument, saveDocument } from '../core/document.js'
 import { verifySaved } from '../core/audit.js'
 import { renderTile } from '../core/compositor.js'
-import { frameCoverage } from '../core/style-distance.js'
+import { frameCoverage, strokeCoverage } from '../core/style-distance.js'
+
+test('legacy inward vector coverage retains the low and high partial-edge transitions', () => {
+  const steps = [3, 9, 36, 45, 51, 93, 120, 174, 222, 249]
+  function paint(level, legacy, reversed) {
+    const line = Float32Array.of(1, 1, 1, level / 255, 0, 0)
+    const plane = strokeCoverage(reversed ? line.reverse() : line, 6, 1, -2, false, null, legacy)
+    return Math.round(255 * (1 - plane[reversed ? 4 : 1]))
+  }
+  for (const reversed of [false, true]) {
+    assert.deepEqual(steps.map(x => paint(x, false, reversed)), steps.map(x => 255 - x))
+    assert.deepEqual(steps.map(x => paint(x, true, reversed)), [252, 246, 219, 210, 205, 163, 136, 82, 34, 7])
+  }
+})
 
 function rectangle(fill = '#808080', background = fill) {
   const d = createDocument(256, 256, background)
@@ -21,6 +34,7 @@ function close(bytes, expected, epsilon = 1) {
 
 test('native bevel lighting follows both specular and shadow edges and survives PSD serialization', () => {
   for (const [style, expected] of [
+    [{ altitude: 85, size: 64 }, [83, 84, 93, 102, 103, 255, 255, 114, 106, 99, 99]],
     [{ altitude: 75, size: 64 }, [67, 68, 78, 90, 91, 138, 195, 126, 121, 115, 115]],
     [{ strength: 0.1 }, [106, 107, 117, 127, 128, 128, 128, 128, 138, 148, 149]],
     [{ technique: 'chisel soft' }, [0, 20, 20, 20, 72, 128, 128, 211, 211, 211, 233]],
@@ -55,6 +69,27 @@ test('native bevel lighting follows both specular and shadow edges and survives 
       )
     }
   }
+})
+
+test('odd emboss extents on a tight type stencil use the signed legacy bounds only in CC 2017', () => {
+  const { d, id, add } = rectangle()
+  add({
+    kind: 'bevel', bevelStyle: 'emboss', size: 41, angle: 90, altitude: 30, strength: 1,
+    technique: 'smooth', useGlobalLight: false, highlightOpacity: 1, shadowOpacity: 1,
+    highlightColor: '#ffffff', shadowColor: '#000000',
+  })
+  const layer = d.layers.find((l) => l.id === id)
+  const red = (doc, y) => Math.round(renderTile(doc, { x: 128, y, w: 1, h: 1 })[0] * 255)
+  const legacy = { ...d, versionInfo: { readerName: 'Adobe Photoshop CC 2017' } }
+  const upper = red(d, 27)
+  assert.ok(upper > 128)
+  assert.equal(red(legacy, 27), upper)
+  layer.text = { antiAlias: 'smooth', text: 'I' }
+  assert.equal(red(legacy, 27), 128)
+  assert.equal(red(d, 27), upper)
+  assert.equal(red(legacy, 28), red(d, 28))
+  assert.ok(red(legacy, 228) < 128)
+  assert.equal(red(legacy, 228), red(d, 228))
 })
 
 test('half-opacity strokes can replace or overprint shadow, fill and lower frames', () => {

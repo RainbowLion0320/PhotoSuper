@@ -16,6 +16,22 @@ function hue(settings, depth = 8) {
   return makeColorTransform({ type: 'hue/saturation', ...settings }, { mode: 'RGB', depth })
 }
 const selective = { type: 'selective color', mode: 'relative' }
+test('overlapping hue ranges can reverse an earlier saturation or lightness limit', () => {
+  for (const [control, a, b, c, solid, edge] of [
+    ['lightness', 90, 79, -34, [85, 128, 85], [119, 168, 111]],
+    ['lightness', -89, -90, 51, [0, 65, 0], [12, 86, 0]],
+    ['saturation', -95, -82, 29, [38, 89, 38], [59, 117, 50]],
+  ]) {
+    const change = hue({
+      reds: { a: 72, b: 105, c: 141, d: 185, [control]: a },
+      yellows: { a: 50, b: 93, c: 136, d: 162, [control]: b },
+      greens: { a: 28, b: 78, c: 130, d: 208, [control]: c },
+    })
+    assert.deepEqual(paint(change, [0, 128, 0]), solid)
+    assert.deepEqual(paint(change, [23, 168, 0]), edge)
+  }
+})
+
 test('Red wraps across 0 degrees with separate rising and falling interpolation', () => {
   const change = hue({ reds: { hue: 180 } })
   assert.deepEqual(paint(change, [255, 1, 128]), [255, 232, 1])

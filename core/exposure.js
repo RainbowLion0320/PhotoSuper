@@ -1,6 +1,6 @@
 import { clamp01 } from './blend.js'
 import { workingLevel16 } from './precision-word.js'
-import { workingLight, sample } from './working-light.js'
+import { exposureLight, sample } from './working-light.js'
 
 export function exposure(a, doc) {
   const factor = 2 ** (a.exposure ?? 0),
@@ -14,12 +14,19 @@ export function exposure(a, doc) {
       return v < 0 ? -((-v) ** gamma) : v ** gamma
     }
   } else {
-    const { decode, encode } = workingLight(doc)
+    const { decode, encode, gamma: power } = exposureLight(doc)
     const max = doc.depth === 16 ? 32768 : 255
+    const f = Math.fround
+    const gain = f(2 ** f(a.exposure ?? 0))
+    const lift = f(offset)
+    const exponent = f(1 / f(Math.max(0.01, Math.min(9.99, a.gamma ?? 1))))
     const table = Float32Array.from({ length: max + 1 }, (_, i) => {
       const word = Math.round((i * 32768) / max)
-      const light = sample(decode, word / 32768) * factor + offset
-      return Math.round(32768 * sample(encode, clamp01(light) ** gamma)) / 32768
+      const x = word / 32768
+      const decoded = f(power && word < 128 ? x ** power : sample(decode, x))
+      const linear = f(f(decoded * gain) + lift)
+      const light = f(clamp01(linear) ** exponent)
+      return Math.round(32768 * f(sample(encode, light))) / 32768
     })
     map =
       doc.depth === 16 ? (v) => table[workingLevel16(clamp01(v))] : (v) => table[Math.round(clamp01(v) * max)]

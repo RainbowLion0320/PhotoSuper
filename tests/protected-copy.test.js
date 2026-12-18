@@ -55,7 +55,7 @@ test('translucent Lab and CMYK adjustments retain straight plates under editable
       const layered = saveBack(edited)
       const protectedDoc = saveBack(protectedCopy(layered).doc)
       const plates = renderPrecise(edited, true)
-      for (const current of [layered, { ...layered, recompose: true }, protectedDoc]) {
+      for (const current of [layered, { ...layered, recompose: true }, protectedDoc, { ...protectedDoc, recompose: true }]) {
         assert.equal(delta(edited, current), 0, mode + depth)
         assert.deepEqual(renderPrecise(current, true), plates)
       }

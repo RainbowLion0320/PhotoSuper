@@ -14,7 +14,7 @@ const groups = {
     ],
     rebuildComposite: [
       '按图层重建预览',
-      'Rebuild the merged preview from current layers without flattening them. For a solid or missing preview, compare with render --recompose first and save a copy.',
+      'Rebuild the merged preview without flattening layers. For previewState solid, missing, matte (pale edges), or paper (white backing), compare with render --recompose first and save a copy. For missingTextPixels, restoreText true keeps the original position. Set restoreText to "fit" to also move clipped text onto the page and shrink it proportionally if needed. Preview first to check the font and position.',
     ],
     checkpoint: [
       '批次历史快照',
@@ -210,7 +210,7 @@ const groups = {
     bucket: ['油漆桶', 'Flood fill by similarity. Use working hex, {screen: "#rrggbb"} for sRGB, sampler pixelColor, CMYK percentages or Lab values matching the document. For exact values use colorMatch channels with tolerance 0. Use blendMode clear for magic erase.'],
     strokeSelection: ['选区描边', 'Stroke a selection inside, centered or outside. Use working hex, {screen: "#rrggbb"} for sRGB, sampler pixelColor, or document CMYK or Lab components.'],
     gradient: ['绘制渐变', 'Paint a gradient into pixels, a channel or a mask. Pixels accept native CMYK or Lab stops matching the document. Use hex on masks and channels.'],
-    gradientLayer: ['渐变填充图层', 'Create or update a live gradient. color, end and gradient.stops[].color take hex, CMYK percentages {c,m,y,k} or Lab {l,a,b} matching the document.'],
+    gradientLayer: ['渐变填充图层', 'Create or update a live gradient. color, end and gradient.stops[].color take hex, CMYK percentages {c,m,y,k} or Lab {l,a,b} matching the document. For Photoshop keep both stop lists at 100 or fewer, or save a separate PSD/PSB with protectAdjustments.'],
     clear: ['清除选区内容', 'Clear selected pixels or an entire layer.'],
     stroke: ['画笔与橡皮擦', 'Paint or erase with optional pressure. Pixel strokes accept working hex, {screen: "#rrggbb"} for sRGB, sampler pixelColor, CMYK {c,m,y,k} percentages or Lab {l,a,b} matching the document. Color jitter uses display RGB.'],
     retouch: ['仿制、修复、减淡与加深', 'Retouch with clone, healing, dodge, burn, mixer or other brushes.'],

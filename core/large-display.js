@@ -7,6 +7,7 @@ import { concatBytes as join } from './channel-bytes.js'
 import { stackSection } from './large-window.js'
 import { readPhotoshop } from './psd-codec.js'
 import { styleReach } from './styles.js'
+import { styleOrigin } from './style-record.js'
 import { featherReach } from './mask-feather.js'
 import { paintBounds } from './fills.js'
 import { pageReader, readRange } from './large-source.js'
@@ -27,6 +28,7 @@ const drawing = new Set([
   'PtFl',
   'vscg',
   'vstk',
+  'sn2P',
 ])
 const has = (record, keys) => record.keys.some((k) => keys.has(k))
 
@@ -81,6 +83,7 @@ export function descriptorLayers(s, only) {
   records.forEach((r, i) => {
     const l = children[i]
     check(!has(r, fx) || l.effects, '无法读取图层样式，请单独保存区域')
+    if (l.effects) l.styleOrigin = styleOrigin(l, r, r.bytes)
     check(!has(r, vectors) || l.vectorMask, '无法读取矢量蒙版，请单独保存区域')
     check(!has(r, boards) || l.artboard, '无法读取画板边界，请单独保存区域')
     check(
@@ -111,7 +114,10 @@ export function regionDisplay(s, target, resolution) {
     }
     const style = styleReach(l?.effects, { resolution })
     const mask = l?.mask
-    const feather = Math.max(featherReach(mask?.userMaskFeather), featherReach(mask?.vectorMaskFeather))
+    const feather = Math.max(
+      featherReach(mask?.userMaskFeather),
+      featherReach(mask?.vectorMaskFeather, s.versionInfo?.readerName),
+    )
     const pad = path.at(-1) + style
     if (r.divider) path.push(pad)
     reach = Math.max(reach, pad + feather)
@@ -167,7 +173,9 @@ export function applyDisplay(layer, info) {
   if (!l) return
   for (const key of [
     'effects',
+    'styleOrigin',
     'vectorMask',
+    'usingAlignedRendering',
     'layerMaskAsGlobalMask',
     'vectorMaskAsGlobalMask',
     'referencePoint',

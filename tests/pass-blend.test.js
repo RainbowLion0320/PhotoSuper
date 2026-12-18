@@ -1,12 +1,44 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { clippedGroup, grouped, opacityLayer, ties } from './blend-samples.js'
-import { renderDocument, saveDocument, applyOperation, flatten } from '../core/document.js'
+import { renderDocument, saveDocument, applyOperation, flatten, openDocument, surface } from '../core/document.js'
+import { writePsd } from 'ag-psd'
+import { createHash } from 'node:crypto'
 import { verifySaved } from '../core/audit.js'
 import { renderRegion, compositeOver } from '../core/compositor.js'
 import { dissolved } from '../core/blend.js'
 
 const rgb = (c, x, y) => Array.from(c.getContext('2d').getImageData(x, y, 1, 1).data).slice(0, 3)
+test('a masked pass-through folder preserves both partial alpha contributions', () => {
+  function paint(sample) {
+    const c = surface(256, 256), ctx = c.getContext('2d'), image = ctx.createImageData(256, 256)
+    for (let i = 0; i < 65536; i++) image.data.set(sample(i & 255, i >> 8), i * 4)
+    ctx.putImageData(image, 0, 0)
+    return c
+  }
+  // SHA-256 of Photoshop 27.4's native merged R, G, B planes.
+  for (const [opacity, reference] of [
+    [147, '8e39b0da431660a9daf53eb692ff472156a540d83a0f82fa0622f2996cd006e3'],
+    [255, '594fed3090a96a1931438865e1d1d89c41c13d4e8e4372923cd773391a688e70'],
+  ]) {
+    const children = [
+      { name: 'Full', canvas: paint(() => [0, 255, 0, 255]) },
+      { name: 'Isolate', blendMode: 'normal', children: [
+        { name: 'Base', canvas: paint((x, y) => [0, 0, 255, y]) },
+        { name: 'Masked', blendMode: 'pass through', opacity: opacity / 255,
+          mask: { canvas: paint((x) => [x, x, x, 255]), defaultColor: 0, left: 0, top: 0 },
+          children: [{ name: 'Top', canvas: paint(() => [255, 0, 0, 128]) }] },
+      ] },
+    ]
+    const d = openDocument(new Uint8Array(writePsd({ width: 256, height: 256, children })))
+    d.recompose = true
+    const data = renderDocument(d).getContext('2d').getImageData(0, 0, 256, 256).data
+    const result = createHash('sha256')
+    for (let k = 0; k < 3; k++)
+      result.update(Uint8Array.from({ length: 65536 }, (_, i) => data[4 * i + k]))
+    assert.equal(result.digest('hex'), reference)
+  }
+})
 test('a partial green edge over blue stays darker than the red layer above it', () => {
   const out = new Float32Array(4)
   const layer = { id: 2, blendMode: 'lighter color', opacity: 128 / 255 }

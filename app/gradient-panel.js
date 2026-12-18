@@ -1,6 +1,7 @@
 import { drawRamp as rampCanvas, workingStop, screenStops } from '../core/gradient-preview.js'
 import { stopFields } from './shape-inks.js'
 import { sampleStop } from '../core/stop-color.js'
+import { photoshopStopLimit } from '../core/adjustment-risk.js'
 import { inkGradient } from './color.js'
 export { rampCanvas }
 import { check } from '../core/surface.js'
@@ -307,6 +308,8 @@ export function gradientPanel({ current, ink, download, preview, save, cancel, i
     target = key
     list().push(s)
     sort(s)
+    if (g[key].length === photoshopStopLimit + 1)
+      notice('这组标记已超过 Photoshop 的 100 个上限。交付时请另存分层兼容副本。')
     return s
   }
   const pos = (e) => clamp((e.clientX - track.getBoundingClientRect().x) / track.clientWidth)
